@@ -96,8 +96,9 @@ In Docker, use `docker exec recipe-manager python -m app.seed`. You can run it a
 
 ### Recipe Details
 
-- View complete ingredients and instructions
-- Adjust serving sizes (ingredients automatically scale)
+- Change the servings or units: the ingredient list, the amounts inside each step and the times change together
+- See a timeline of hands-on and background work, with the expected total time
+- A recipe that has not been compiled yet shows its original text, which is never scaled
 - Print-friendly view
 - Link to original recipe source
 
@@ -164,7 +165,9 @@ cookbook/
 │   │   └── style.css        # Application styles
 │   ├── js/
 │   │   ├── engine/          # Scaling, formatting and step order, no DOM access
-│   │   └── app.js           # JavaScript utilities
+│   │   ├── app.js           # JavaScript utilities
+│   │   ├── recipe-page.js   # Recipe page: loading and controls
+│   │   └── recipe-view.js   # What the recipe page shows, no DOM access
 │   └── vendor/              # Third-party scripts, with their licences
 ├── templates/
 │   ├── base.html            # Base template

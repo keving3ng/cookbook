@@ -304,6 +304,7 @@ button:disabled {
 
 /* Recipe Detail Page */
 .recipe-detail {
+    overflow-wrap: anywhere;
     background-color: #fff;
     padding: 2rem;
     border-radius: 8px;
@@ -364,18 +365,180 @@ button:disabled {
     color: #2c3e50;
 }
 
-.servings-btn {
-    padding: 0.25rem 0.5rem;
-    margin: 0 0.5rem;
-    background-color: #3498db;
-    color: white;
-    border: none;
+.btn-cook {
+    background-color: #b8500c;
+}
+
+.btn-cook:hover {
+    background-color: #96400a;
+}
+
+.notice {
+    padding: 0.75rem 1rem;
+    margin-bottom: 2rem;
+    background-color: #fff8e6;
+    border-left: 4px solid #b8500c;
     border-radius: 4px;
+}
+
+/* Servings and units */
+.recipe-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 2.5rem;
+    padding: 1rem 1.5rem;
+    background-color: #f8f9fa;
+    border-radius: 8px;
+    margin-bottom: 2rem;
+}
+
+.servings-control, .units-control {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.servings-btn {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    font-size: 1.25rem;
+    background-color: #2a78b8;
+    color: white;
+}
+
+.servings-btn:hover:not(:disabled) {
+    background-color: #1f5f94;
+}
+
+.servings-count {
+    min-width: 2.5rem;
+    text-align: center;
+    font-size: 1.25rem;
+    font-weight: bold;
+}
+
+.units-control {
+    border: none;
+}
+
+.units-control legend {
+    float: left;
+    font-weight: bold;
+}
+
+.units-control label {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 44px;
+    padding: 0 0.25rem;
     cursor: pointer;
 }
 
-.servings-btn:hover {
-    background-color: #2980b9;
+.units-control input {
+    width: 1.2rem;
+    height: 1.2rem;
+    accent-color: #2a78b8;
+}
+
+/* Timeline: one row per step on a shared time axis */
+.timeline-total {
+    font-size: 1.1rem;
+}
+
+.timeline-key {
+    display: flex;
+    gap: 1.5rem;
+    margin: 0.5rem 0 1rem;
+    font-size: 0.9rem;
+}
+
+.timeline-swatch {
+    display: inline-block;
+    width: 1.5rem;
+    height: 0.75rem;
+    margin-right: 0.4rem;
+    border-radius: 3px;
+}
+
+.timeline ol {
+    list-style: none;
+}
+
+.timeline-row {
+    display: grid;
+    grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
+    gap: 0 1rem;
+    align-items: center;
+}
+
+.timeline-label {
+    padding: 0.35rem 0;
+    line-height: 1.35;
+}
+
+.timeline-name, .timeline-when {
+    display: block;
+}
+
+.timeline-when, .timeline-axis {
+    font-size: 0.85rem;
+    color: #5f6b6d;
+}
+
+.timeline-track {
+    position: relative;
+    align-self: stretch;
+    min-height: 1.75rem;
+    background-image: repeating-linear-gradient(to right, #dfe3e6 0 1px, transparent 1px var(--gap));
+}
+
+.timeline-bar {
+    position: absolute;
+    top: 50%;
+    height: 1rem;
+    min-width: 3px;
+    margin-top: -0.5rem;
+    border-radius: 4px;
+}
+
+/* Background work is striped, so the two kinds differ without colour too. */
+.hands-on {
+    background-color: #d95f0e;
+}
+
+.background {
+    background: repeating-linear-gradient(135deg, #2a78b8 0 5px, #7fb0d9 5px 8px);
+    border: 1px solid #2a78b8;
+}
+
+.timeline-ticks {
+    position: relative;
+    height: 1.5rem;
+}
+
+.timeline-ticks span {
+    position: absolute;
+    transform: translateX(-50%);
+}
+
+/* The template element comes first, so this is the mark for 0. */
+.timeline-ticks template + span {
+    transform: none;
+}
+
+.step-amount {
+    font-weight: bold;
+}
+
+.step-until {
+    color: #555;
+}
+
+.step-time {
+    font-size: 0.9rem;
+    color: #5f6b6d;
 }
 
 .recipe-tags-detail {
@@ -416,7 +579,8 @@ footer {
 
 /* Print Styles */
 @media print {
-    header, footer, .recipe-actions, .search-section, .add-recipe-section {
+    header, footer, .recipe-actions, .recipe-header .recipe-actions, .search-section, .add-recipe-section,
+    .recipe-image-large, .servings-btn, .units-control {
         display: none;
     }
 
@@ -424,13 +588,46 @@ footer {
         background-color: white;
     }
 
+    .container, .recipe-detail, .recipe-controls {
+        padding: 0;
+    }
+
     .recipe-detail {
         box-shadow: none;
+    }
+
+    .recipe-controls {
+        background: none;
+        margin-bottom: 1rem;
+    }
+
+    .recipe-section, .recipe-description-detail {
+        margin-bottom: 1rem;
+    }
+
+    .recipe-section h2 {
+        break-after: avoid;
+        margin-bottom: 0.5rem;
+    }
+
+    .ingredients-list li, .instructions-list li {
+        margin-bottom: 0.25rem;
+    }
+
+    .recipe-section li, .timeline-section {
+        break-inside: avoid;
+    }
+
+    /* Browsers leave out background colours unless told otherwise. */
+    .timeline-bar, .timeline-swatch, .timeline-track {
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
     }
 }
 
 /* Responsive Design */
-@media (max-width: 768px) {
+/* Screen only: a sheet of paper is narrower than this too. */
+@media screen and (max-width: 768px) {
     .recipe-grid {
         grid-template-columns: 1fr;
     }
@@ -442,6 +639,22 @@ footer {
     .recipe-meta-detail {
         flex-direction: column;
         gap: 1rem;
+    }
+
+    .recipe-detail {
+        padding: 1.25rem;
+    }
+
+    .recipe-controls {
+        padding: 1rem;
+    }
+
+    .timeline-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .timeline-label {
+        padding-bottom: 0;
     }
 
     .recipe-header .recipe-actions {

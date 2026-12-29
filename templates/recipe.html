@@ -2,163 +2,172 @@
 
 {% block title %}Recipe Details{% endblock %}
 
+{% block scripts %}<script type="module" src="/static/js/recipe-page.js"></script>{% endblock %}
+
 {% block content %}
-<div x-data="recipeDetail({{ recipe_id }})">
+<div x-data="recipePage({{ recipe_id }})">
     <div x-show="loading" class="loading">Loading recipe...</div>
 
-    <div x-show="error" class="error">
-        <p x-text="error"></p>
-        <a href="/" class="btn">Back to Home</a>
-    </div>
-
-    <div x-show="!loading && !error && recipe" class="recipe-detail">
-        <!-- Header -->
-        <div class="recipe-header">
-            <h1 x-text="recipe.title"></h1>
-            <div class="recipe-actions">
-                <a x-show="!recipe.url.startsWith('manual:')" :href="recipe.url" target="_blank" class="btn">View Original</a>
-                <button @click="window.print()" class="btn">Print</button>
-                <a href="/" class="btn">Back to List</a>
-            </div>
+    <template x-if="error">
+        <div class="error">
+            <p x-text="error"></p>
+            <a href="/" class="btn">Back to Home</a>
         </div>
+    </template>
 
-        <!-- Main Image -->
-        <div class="recipe-image-large" x-show="recipe.images && recipe.images.length > 0">
-            <img :src="recipe.images[0]" :alt="recipe.title">
-        </div>
-
-        <!-- Description -->
-        <p class="recipe-description-detail" x-text="recipe.description" x-show="recipe.description"></p>
-
-        <!-- Meta Information -->
-        <div class="recipe-meta-detail">
-            <div class="meta-item" x-show="recipe.prep_time">
-                <strong>Prep Time:</strong> <span x-text="recipe.prep_time"></span> minutes
+    <template x-if="recipe">
+        <article class="recipe-detail">
+            <div class="recipe-header">
+                <h1 x-text="recipe.title"></h1>
+                <div class="recipe-actions">
+                    <template x-if="view">
+                        <a href="/recipes/{{ recipe_id }}/cook" class="btn btn-cook">Cook</a>
+                    </template>
+                    <template x-if="originalUrl">
+                        <a :href="originalUrl" target="_blank" rel="noopener" class="btn">View Original</a>
+                    </template>
+                    <button type="button" @click="window.print()" class="btn">Print</button>
+                    <a href="/" class="btn">Back to List</a>
+                </div>
             </div>
-            <div class="meta-item" x-show="recipe.cook_time">
-                <strong>Cook Time:</strong> <span x-text="recipe.cook_time"></span> minutes
-            </div>
-            <div class="meta-item" x-show="recipe.servings">
-                <strong>Servings:</strong>
-                <button @click="servings > 1 && servings--" class="servings-btn">-</button>
-                <span x-text="servings"></span>
-                <button @click="servings++" class="servings-btn">+</button>
-            </div>
-        </div>
 
-        <!-- Tags -->
-        <div class="recipe-tags-detail" x-show="recipe.tags && recipe.tags.length > 0">
-            <template x-for="tag in recipe.tags" :key="tag">
-                <span class="tag" x-text="tag"></span>
+            <template x-if="recipe.images.length > 0">
+                <div class="recipe-image-large">
+                    <img :src="recipe.images[0]" :alt="recipe.title">
+                </div>
             </template>
-        </div>
 
-        <!-- Ingredients -->
-        <div class="recipe-section">
-            <h2>Ingredients</h2>
-            <ul class="ingredients-list">
-                <template x-for="(ingredient, index) in scaledIngredients" :key="index">
-                    <li x-text="ingredient"></li>
-                </template>
-            </ul>
-        </div>
+            <p class="recipe-description-detail" x-text="recipe.description" x-show="recipe.description"></p>
 
-        <!-- Instructions -->
-        <div class="recipe-section">
-            <h2>Instructions</h2>
-            <ol class="instructions-list">
-                <template x-for="(instruction, index) in recipe.instructions" :key="index">
-                    <li x-text="instruction"></li>
+            <div class="recipe-tags-detail" x-show="recipe.tags.length > 0">
+                <template x-for="tag in recipe.tags" :key="tag">
+                    <span class="tag" x-text="tag"></span>
                 </template>
-            </ol>
-        </div>
-    </div>
+            </div>
+
+            <p x-show="notice" class="notice" role="status" x-text="notice"></p>
+
+            <!-- Compiled recipe -->
+            <template x-if="view">
+                <div>
+                    <div class="recipe-controls">
+                        <div class="servings-control" role="group" aria-label="Servings">
+                            <strong>Servings</strong>
+                            <button type="button" class="servings-btn" aria-label="Fewer servings"
+                                :disabled="servings <= 1" @click="update(servings - 1, units)">&minus;</button>
+                            <output class="servings-count" x-text="servings"></output>
+                            <button type="button" class="servings-btn" aria-label="More servings"
+                                @click="update(servings + 1, units)">+</button>
+                        </div>
+                        <fieldset class="units-control">
+                            <legend>Units</legend>
+                            <label><input type="radio" name="units" value="written"
+                                :checked="units === 'written'" @change="update(servings, 'written')"><span>As written</span></label>
+                            <label><input type="radio" name="units" value="metric"
+                                :checked="units === 'metric'" @change="update(servings, 'metric')"><span>Metric</span></label>
+                        </fieldset>
+                    </div>
+                    <p x-show="view.smallPans" class="notice" role="status">
+                        This is more than twice the original recipe. Your pans may be too small.
+                    </p>
+
+                    <section class="recipe-section">
+                        <h2>Ingredients</h2>
+                        <ul class="ingredients-list">
+                            <template x-for="ingredient in view.ingredients" :key="ingredient.id">
+                                <li><strong x-text="ingredient.amount"></strong> <span x-text="ingredient.name"></span></li>
+                            </template>
+                        </ul>
+                    </section>
+
+                    <section class="recipe-section timeline-section">
+                        <h2>Timeline</h2>
+                        <p class="timeline-total">
+                            <strong x-text="view.timeline.total"></strong> in total, with
+                            <span x-text="view.timeline.handsOn"></span> hands-on
+                        </p>
+                        <p class="timeline-key" aria-hidden="true">
+                            <span><i class="timeline-swatch hands-on"></i>Hands-on</span>
+                            <span><i class="timeline-swatch background"></i>Background</span>
+                        </p>
+                        <div class="timeline" :style="{ '--gap': `${view.timeline.gap}%` }">
+                            <!-- Safari drops the list role from lists without markers. -->
+                            <ol role="list">
+                                <template x-for="row in view.timeline.rows" :key="row.id">
+                                    <li class="timeline-row">
+                                        <span class="timeline-label">
+                                            <span class="timeline-name" x-text="`Step ${row.number}: ${row.name}`"></span>
+                                            <span class="timeline-when" x-text="row.when"></span>
+                                        </span>
+                                        <span class="timeline-track" aria-hidden="true">
+                                            <span class="timeline-bar" :class="row.handsOn ? 'hands-on' : 'background'"
+                                                :style="{ left: `${row.left}%`, width: `${row.width}%` }"></span>
+                                        </span>
+                                    </li>
+                                </template>
+                            </ol>
+                            <div class="timeline-row timeline-axis" aria-hidden="true">
+                                <span class="timeline-label">Minutes</span>
+                                <span class="timeline-ticks">
+                                    <template x-for="tick in view.timeline.ticks" :key="tick.minutes">
+                                        <span :style="{ left: `${tick.left}%` }" x-text="tick.minutes"></span>
+                                    </template>
+                                </span>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="recipe-section">
+                        <h2>Steps</h2>
+                        <ol class="instructions-list">
+                            <template x-for="step in view.steps" :key="step.id">
+                                <li>
+                                    <p><template x-for="(part, index) in step.parts" :key="index"><span
+                                        :class="part.type === 'ingredient' && 'step-amount'" x-text="part.text"></span></template></p>
+                                    <p class="step-until" x-show="step.until">Until <span x-text="step.until"></span></p>
+                                    <p class="step-time" x-text="step.time"></p>
+                                </li>
+                            </template>
+                        </ol>
+                    </section>
+                </div>
+            </template>
+
+            <!-- Original text, never scaled -->
+            <template x-if="!view">
+                <div>
+                    <div class="recipe-meta-detail" x-show="recipe.prep_time || recipe.cook_time || recipe.servings">
+                        <div class="meta-item" x-show="recipe.prep_time">
+                            <strong>Prep Time:</strong> <span x-text="recipe.prep_time"></span> minutes
+                        </div>
+                        <div class="meta-item" x-show="recipe.cook_time">
+                            <strong>Cook Time:</strong> <span x-text="recipe.cook_time"></span> minutes
+                        </div>
+                        <div class="meta-item" x-show="recipe.servings">
+                            <strong>Servings:</strong> <span x-text="recipe.servings"></span>
+                        </div>
+                    </div>
+
+                    <section class="recipe-section">
+                        <h2>Ingredients</h2>
+                        <ul class="ingredients-list">
+                            <template x-for="(ingredient, index) in recipe.ingredients" :key="index">
+                                <li x-text="ingredient"></li>
+                            </template>
+                        </ul>
+                    </section>
+
+                    <section class="recipe-section">
+                        <h2>Instructions</h2>
+                        <ol class="instructions-list">
+                            <template x-for="(instruction, index) in recipe.instructions" :key="index">
+                                <li x-text="instruction"></li>
+                            </template>
+                        </ol>
+                    </section>
+                </div>
+            </template>
+        </article>
+    </template>
 </div>
-
-<script>
-function recipeDetail(recipeId) {
-    return {
-        recipe: null,
-        servings: 1,
-        loading: true,
-        error: '',
-
-        init() {
-            this.loadRecipe();
-        },
-
-        async loadRecipe() {
-            this.loading = true;
-            try {
-                const response = await fetch(`/api/recipes/${recipeId}`);
-
-                if (!response.ok) {
-                    throw new Error(response.status === 404 ? 'Recipe not found' : 'Could not load this recipe. Please try again.');
-                }
-
-                this.recipe = await response.json();
-                this.servings = this.recipe.servings || 1;
-            } catch (err) {
-                this.error = err.message;
-            } finally {
-                this.loading = false;
-            }
-        },
-
-        get scaledIngredients() {
-            if (!this.recipe || !this.recipe.ingredients) {
-                return [];
-            }
-
-            const originalServings = this.recipe.servings || 1;
-            const scale = this.servings / originalServings;
-
-            if (scale === 1) {
-                return this.recipe.ingredients;
-            }
-
-            // Scale ingredient quantities
-            return this.recipe.ingredients.map(ingredient => {
-                return this.scaleIngredient(ingredient, scale);
-            });
-        },
-
-        scaleIngredient(ingredient, scale) {
-            // Match common fraction patterns and numbers
-            const fractionMap = {
-                '¼': 0.25, '½': 0.5, '¾': 0.75,
-                '⅓': 0.33, '⅔': 0.67,
-                '⅛': 0.125, '⅜': 0.375, '⅝': 0.625, '⅞': 0.875
-            };
-
-            // Replace fractions with decimal equivalents
-            let normalized = ingredient;
-            for (const [fraction, decimal] of Object.entries(fractionMap)) {
-                normalized = normalized.replace(new RegExp(fraction, 'g'), decimal.toString());
-            }
-
-            // Try to find and scale numbers
-            const numberPattern = /(\d+\.?\d*)/;
-            const match = normalized.match(numberPattern);
-
-            if (match) {
-                const originalNumber = parseFloat(match[1]);
-                const scaledNumber = originalNumber * scale;
-
-                // Format the scaled number nicely
-                let formatted;
-                if (scaledNumber % 1 === 0) {
-                    formatted = scaledNumber.toString();
-                } else {
-                    formatted = scaledNumber.toFixed(2).replace(/\.?0+$/, '');
-                }
-
-                return ingredient.replace(numberPattern, formatted);
-            }
-
-            return ingredient;
-        }
-    };
-}
-</script>
 {% endblock %}

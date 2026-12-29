@@ -31,3 +31,11 @@ def test_page_assets_are_served_by_this_app(client, path):
 
 def test_redoc_is_off_because_it_loads_from_a_cdn(client):
     assert client.get("/redoc").status_code == 404
+
+
+def test_recipe_page_keeps_its_logic_in_a_module_loaded_before_alpine(client):
+    page = client.get("/recipes/7").text
+    module = page.index('<script type="module" src="/static/js/recipe-page.js">')
+    assert module < page.index("alpinejs")
+    assert page.count("<script") == 2
+    assert 'href="/recipes/7/cook"' in page
