@@ -44,7 +44,7 @@ def _origin_netloc(origin: str) -> str:
 
 
 def request_refusal(request: Request) -> Optional[str]:
-    if request.url.path == HEALTH_PATH:
+    if request.scope["path"] == HEALTH_PATH:
         return None
     host = request.headers.get("host", "")
     if not _is_known_host(_host_name(host)):

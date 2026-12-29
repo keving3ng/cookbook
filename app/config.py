@@ -1,5 +1,6 @@
 """Application configuration"""
 import os
+from urllib.parse import urlsplit
 from pathlib import Path
 from dotenv import load_dotenv
 
@@ -24,6 +25,13 @@ ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
 COOKBOOK_MODEL = os.getenv("COOKBOOK_MODEL", "").strip() or "claude-opus-5-6"
 
 # Names the app answers at, besides localhost and plain IP addresses. Comma separated.
+def _listed_name(entry: str) -> str:
+    try:
+        return (urlsplit("//" + entry.strip().split("://")[-1]).hostname or "").lower()
+    except ValueError:
+        return ""
+
+
 COOKBOOK_HOSTS = frozenset(
-    name.strip().lower().rsplit(":", 1)[0] for name in os.getenv("COOKBOOK_HOSTS", "").split(",") if name.strip()
+    name for name in map(_listed_name, os.getenv("COOKBOOK_HOSTS", "").split(",")) if name
 )
