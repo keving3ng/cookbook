@@ -126,6 +126,8 @@ cookbook/
 ├── app/
 │   ├── api/
 │   │   └── recipes.py       # Recipe API endpoints
+│   ├── compiler/            # Compiled recipe format and validator
+│   ├── fixtures/recipes/    # Example compiled recipes
 │   ├── models/
 │   │   └── recipe.py        # Recipe database model
 │   ├── services/

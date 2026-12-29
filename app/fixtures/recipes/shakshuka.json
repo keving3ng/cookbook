@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "title": "Shakshuka",
+  "servings": 2,
+  "ingredients": [
+    {"id": "oil", "name": "olive oil", "amount": "2", "unit": "tbsp"},
+    {"id": "onion", "name": "onion", "amount": "1", "unit": null},
+    {"id": "pepper", "name": "red pepper", "amount": "1", "unit": null},
+    {"id": "garlic", "name": "garlic", "amount": "2", "unit": "clove"},
+    {"id": "cumin", "name": "ground cumin", "amount": "1 1/2", "unit": "tsp"},
+    {"id": "tomatoes", "name": "chopped tomatoes", "amount": "400", "unit": "g"},
+    {"id": "eggs", "name": "eggs", "amount": "3", "unit": null, "scale": "whole"},
+    {"id": "salt", "name": "salt", "amount": null, "unit": null}
+  ],
+  "steps": [
+    {"id": "chop", "do": "Slice {onion} and {pepper}, and mince {garlic}", "makes": "chopped vegetables", "uses": [{"ingredient": "onion"}, {"ingredient": "pepper"}, {"ingredient": "garlic"}],
+     "after": [], "attention": "hands_on", "time": {"minutes": 6, "scale": "linear"}, "needs": []},
+    {"id": "soften", "do": "Heat {oil} and soften {@chop} with {cumin}", "makes": "softened vegetables", "uses": [{"ingredient": "oil"}, {"ingredient": "cumin"}],
+     "after": ["chop"], "attention": "hands_on", "time": {"minutes": 8, "scale": "fixed"}, "needs": ["burner", "frying_pan"], "until": "soft and starting to colour"},
+    {"id": "simmer", "do": "Stir in {tomatoes}, season with {salt} and simmer", "makes": "sauce", "uses": [{"ingredient": "tomatoes"}, {"ingredient": "salt"}],
+     "after": ["soften"], "attention": "passive", "time": {"minutes": 10, "scale": "fixed"}, "needs": ["burner", "frying_pan"], "until": "thick enough to hold a well", "holds_min": 20},
+    {"id": "poach", "do": "Make wells in {@simmer}, crack in {eggs} and cover", "makes": "poached eggs", "uses": [{"ingredient": "eggs"}],
+     "after": ["simmer"], "attention": "passive", "time": {"minutes": 6, "scale": "fixed"}, "needs": ["burner", "frying_pan"], "until": "whites set", "holds_min": 0},
+    {"id": "serve", "do": "Take off the heat and serve", "makes": "dinner", "uses": [],
+     "after": ["poach"], "attention": "hands_on", "time": {"minutes": 1, "scale": "fixed"}, "needs": []}
+  ]
+}

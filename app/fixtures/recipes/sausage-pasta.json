@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "title": "Sausage and tomato pasta",
+  "servings": 4,
+  "ingredients": [
+    {"id": "water", "name": "water", "amount": "4", "unit": "l"},
+    {"id": "onion", "name": "onion", "amount": "1", "unit": null},
+    {"id": "garlic", "name": "garlic", "amount": "3", "unit": "clove"},
+    {"id": "sausage", "name": "sausage meat", "amount": "400", "unit": "g"},
+    {"id": "tomatoes", "name": "chopped tomatoes", "amount": "800", "unit": "g"},
+    {"id": "pasta", "name": "dried pasta", "amount": "350", "unit": "g"}
+  ],
+  "steps": [
+    {"id": "boil_water", "do": "Bring {water} to the boil", "makes": "boiling water", "uses": [{"ingredient": "water"}],
+     "after": [], "attention": "passive", "time": {"minutes": 12, "scale": "linear"}, "needs": ["burner", "large_pot"], "until": "at a rolling boil"},
+    {"id": "chop", "do": "Dice {onion} and mince {garlic}", "makes": "chopped onion and garlic", "uses": [{"ingredient": "onion"}, {"ingredient": "garlic"}],
+     "after": [], "attention": "hands_on", "time": {"minutes": 5, "scale": "linear"}, "needs": []},
+    {"id": "brown", "do": "Brown {sausage}, breaking it up", "makes": "browned sausage", "uses": [{"ingredient": "sausage"}],
+     "after": [], "attention": "hands_on", "time": {"minutes": 8, "scale": "batches", "servings_per_batch": 4}, "needs": ["burner", "large_pan"], "until": "browned with no pink left"},
+    {"id": "simmer", "do": "Add {@chop} and {tomatoes} to {@brown} and simmer", "makes": "sauce", "uses": [{"ingredient": "tomatoes"}],
+     "after": ["chop", "brown"], "attention": "passive", "time": {"minutes": 15, "scale": "fixed"}, "needs": ["burner", "large_pan"], "until": "thickened", "holds_min": 20},
+    {"id": "cook_pasta", "do": "Cook {pasta} in {@boil_water}", "makes": "cooked pasta", "uses": [{"ingredient": "pasta"}],
+     "after": ["boil_water"], "attention": "passive", "time": {"minutes": 10, "scale": "fixed"}, "needs": ["burner", "large_pot"], "until": "just tender", "holds_min": 0},
+    {"id": "toss", "do": "Drain {@cook_pasta} and toss with {@simmer}", "makes": "dinner", "uses": [],
+     "after": ["simmer", "cook_pasta"], "attention": "hands_on", "time": {"minutes": 2, "scale": "fixed"}, "needs": []}
+  ]
+}
