@@ -1,19 +1,22 @@
 """Main FastAPI application"""
+from datetime import timezone
 from typing import Optional, get_args
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import HTMLResponse
+from sqlalchemy.orm import Session
 
 from app import config
 from app.api.compiled_recipes import router as compiled_recipes_router
 from app.api.cook_logs import router as cook_logs_router
 from app.api.recipes import router as recipes_router
 from app.compiler.models import Unit
-from app.database import init_db
+from app.database import get_db, init_db
 from app.config import PORT, HOST
+from app.models import Recipe
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -74,9 +77,19 @@ async def edit_recipe(request: Request, recipe_id: int):
 
 
 @app.get("/recipes/{recipe_id}/cook", response_class=HTMLResponse)
-async def cook_recipe(request: Request, recipe_id: int):
-    """Serve the live cook screen"""
-    return templates.TemplateResponse("cook.html", {"request": request, "recipe_id": recipe_id})
+def cook_recipe(request: Request, recipe_id: int, db: Session = Depends(get_db)):
+    """
+    Serve the live cook screen
+
+    SQLite gives the id of a deleted recipe to a new one. When the recipe was created tells
+    the browser whether a cook it saved under this id is of this recipe.
+    """
+    created = db.query(Recipe.created_at).filter(Recipe.id == recipe_id).scalar()
+    created_at = created and int(created.replace(tzinfo=timezone.utc).timestamp() * 1000)
+    return templates.TemplateResponse(
+        "cook.html",
+        {"request": request, "recipe_id": recipe_id, "recipe_created_at": created_at},
+    )
 
 
 @app.get("/docs", response_class=HTMLResponse, include_in_schema=False)

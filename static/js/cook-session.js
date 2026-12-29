@@ -3,12 +3,14 @@
  *
  * A session is plain JSON and never changed in place:
  *
- *     { format, revision, recipe, servings, units, startedAt, state, taps }
+ *     { format, revision, recipe, recipeCreatedAt, servings, units, startedAt, state, taps }
  *
  * `recipe` is a copy, so editing the recipe does not touch a cook that has begun. `state`
  * belongs to engine/plan.js. `taps` are `{ kind, id, from }`, where `from` is how long the
  * engine's history was before the tap. One tap can be several engine actions, because a
  * hands-on step starts by itself as soon as the engine offers it.
+ *
+ * `recipeCreatedAt` tells recipes apart: the server gives the id of a deleted recipe to a new one.
  *
  * Times are clock times in milliseconds, as `Date.now()` gives, so timers stay right while the
  * page is closed. A session can be used as the engine's `cook` argument.
@@ -34,12 +36,13 @@ export function settle(session, now, startOf = () => now) {
     return { ...session, state: start(session, session.state, handsOn, startOf(handsOn)) };
 }
 
-/** Begin cooking. `choice` is `{ recipe, revision, servings, units }`. */
-export function begin({ recipe, revision, servings, units }, now) {
+/** Begin cooking. `choice` is `{ recipe, recipeCreatedAt, revision, servings, units }`. */
+export function begin({ recipe, recipeCreatedAt, revision, servings, units }, now) {
     return settle({
         format: FORMAT,
         revision,
         recipe: structuredClone(recipe),
+        recipeCreatedAt,
         servings,
         units,
         startedAt: now,
@@ -73,6 +76,15 @@ export const isFinished = ({ recipe, state }) => (
 );
 
 // --- Saving
+
+/**
+ * Whether this is a cook of the recipe created at this time, and not of a deleted recipe that
+ * had the same id. A cook saved before `recipeCreatedAt` was kept can only be judged by when
+ * it began.
+ */
+export const isCookOf = ({ recipeCreatedAt, startedAt }, createdAt) => (
+    Number.isFinite(recipeCreatedAt) ? recipeCreatedAt === createdAt : startedAt >= createdAt
+);
 
 const isStepState = (step) => step?.status === 'waiting' || (
     ['running', 'done'].includes(step?.status)

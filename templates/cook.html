@@ -10,7 +10,7 @@
 
 {% block content %}
 {# Holding Enter must not run through the steps one after another. #}
-<div class="cook-page" x-data="cookPage({{ recipe_id }})"
+<div class="cook-page" x-data="cookPage({{ recipe_id }}, {{ recipe_created_at | tojson }})"
     @keydown.enter="$event.repeat && $event.preventDefault()">
     <p class="visually-hidden" role="alert" x-text="announcement"></p>
 

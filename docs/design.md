@@ -143,7 +143,7 @@ Phone first, readable from a metre away, usable with one wet thumb.
    - Undo for the last tap, and a way to see all steps.
 3. **Finished:** total time against the estimate, and any suggested timing changes.
 
-Timers store start and end times, not a ticking count, so a locked phone shows the right time when it wakes. The session (recipe copy, servings, states, times) is saved in `localStorage` after every tap; reopening offers Resume or Start over. Ask for a screen wake lock and carry on quietly without it. Sound needs a tap first, so enable it on Start. Never rely on sound or colour alone.
+Timers store start and end times, not a ticking count, so a locked phone shows the right time when it wakes. The session (recipe copy, servings, states, times) is saved in `localStorage` after every tap; reopening offers Resume or Start over. SQLite gives a new recipe the id of a deleted one, so the session also keeps when its recipe was created, and is offered only when that matches. Ask for a screen wake lock and carry on quietly without it. Sound needs a tap first, so enable it on Start. Never rely on sound or colour alone.
 
 ## 7. Import and correction
 

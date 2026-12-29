@@ -69,7 +69,7 @@ const settled = () => new Promise((resolve) => { setTimeout(resolve, 5); });
 const quiet = { keepAwake() {}, letSleep() {}, allowSound() {}, ring() {} };
 
 async function open(getStorage = storage) {
-    const page = cookPage(7, {
+    const page = cookPage(7, null, {
         store: sessionStore(7, getStorage), outbox: logOutbox(getStorage), device: quiet, clock: () => now,
     });
     await page.init();

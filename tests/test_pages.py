@@ -1,4 +1,6 @@
 """Pages must work without loading anything from another site."""
+import re
+import time
 from html.parser import HTMLParser
 from typing import get_args
 
@@ -72,7 +74,7 @@ def test_edit_page_offers_every_unit_and_loads_its_module_before_alpine(client):
 
 def test_cook_page_loads_its_module_before_alpine_and_never_renders_html(client):
     page = client.get("/recipes/7/cook").text
-    assert "cookPage(7)" in page
+    assert "cookPage(7, null)" in page
     assert page.index("/static/js/cook-page.js") < page.index("alpinejs")
     assert "x-html" not in page
 
@@ -84,3 +86,21 @@ def test_home_page_loads_its_module_before_alpine_and_offers_the_rest(client):
     assert '@click="showMore"' in page
     assert "`${total} recipe" in page
     assert "x-html" not in page
+
+
+def test_cook_page_tells_a_new_recipe_from_a_deleted_one_with_the_same_id(client, add_recipe):
+    def cook_page(recipe_id):
+        page = client.get(f"/recipes/{recipe_id}/cook").text
+        return re.search(r"cookPage\((\d+), (\w+)\)", page).groups()
+
+    before = int(time.time() * 1000)
+    first_id = add_recipe("Old")
+    first = cook_page(first_id)
+    assert first == cook_page(first_id)
+    assert before <= int(first[1]) <= time.time() * 1000
+
+    assert client.delete(f"/api/recipes/{first_id}").status_code == 204
+    assert cook_page(first_id) == (str(first_id), "null")
+    time.sleep(0.002)
+    assert add_recipe("New") == first_id  # SQLite uses the id again.
+    assert int(cook_page(first_id)[1]) > int(first[1])

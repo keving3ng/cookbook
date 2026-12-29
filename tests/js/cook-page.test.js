@@ -15,6 +15,7 @@ const pasta = fixture('sausage-pasta');
 const pancakes = fixture('buttermilk-pancakes');
 
 const T0 = Date.UTC(2026, 11, 29, 18);
+const CREATED = T0 - 60_000;
 let now;
 let items;
 let calls;
@@ -45,8 +46,8 @@ const device = () => Object.fromEntries(
 );
 
 /** Open the page, as after a reload. */
-async function open(getStorage = storage) {
-    const page = cookPage(7, {
+async function open(getStorage = storage, createdAt = CREATED) {
+    const page = cookPage(7, createdAt, {
         store: sessionStore(7, getStorage),
         outbox: logOutbox(getStorage),
         device: device(),
@@ -187,6 +188,39 @@ test('a cook in progress keeps its version when the recipe is edited or gone', a
     page.startCooking();
     now += 600;
     assert.equal((await open()).edited, false);
+});
+
+test('the cook of a deleted recipe is not offered for a new recipe with the same id', async () => {
+    let page = await open();
+    page.startCooking();
+    assert.equal((await open()).screen, 'resume');
+    // The recipe is deleted: its cook can go on.
+    assert.equal((await open(storage, null)).screen, 'resume');
+
+    // Both are at revision 1. The clocks of browser and server may differ either way.
+    answer = { status: 200, body: { body: pancakes, revision: 1 } };
+    for (const createdAt of [T0 + 60_000, T0 - 1]) {
+        page = await open(storage, createdAt);
+        assert.deepEqual([page.screen, page.saved], ['ready', null]);
+        assert.equal(page.ready.title, pancakes.title);
+        page.tick();
+        assert.equal(page.screen, 'ready');
+    }
+
+    now += 600;
+    page.startCooking();
+    page = await open(storage, T0 - 1);
+    assert.deepEqual([page.screen, page.saved.title], ['resume', pancakes.title]);
+});
+
+test('a cook saved before cooks knew their recipe is judged by when it began', async () => {
+    (await open()).startCooking();
+    const [key] = Object.keys(items);
+    const { recipeCreatedAt, ...older } = JSON.parse(items[key]);
+    assert.equal(recipeCreatedAt, CREATED);
+    items[key] = JSON.stringify(older);
+    assert.equal((await open()).screen, 'resume');
+    assert.equal((await open(storage, T0 + 1)).screen, 'ready');
 });
 
 test('without localStorage the cook works and the page says it is not saved', async () => {

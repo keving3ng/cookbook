@@ -7,7 +7,7 @@
 
 import { ask } from './ask.js';
 import { cookDevice } from './cook-device.js';
-import { begin, isFinished, sessionStore, settle, tap, undoTap } from './cook-session.js';
+import { begin, isCookOf, isFinished, sessionStore, settle, tap, undoTap } from './cook-session.js';
 import { cookLog, logOutbox } from './cook-log.js';
 import { viewCooking, viewFinished, viewReady, viewSaved, viewSuggestions } from './cook-view.js';
 import { suggestTimes, withMinutes } from './engine/learn.js';
@@ -16,7 +16,8 @@ import { suggestTimes, withMinutes } from './engine/learn.js';
 const SLIP_MS = 500;
 const RING_AGAIN_MS = 30_000;
 
-export function cookPage(recipeId, {
+/** `recipeCreatedAt` is in milliseconds, or null when the server no longer has the recipe. */
+export function cookPage(recipeId, recipeCreatedAt, {
     store = sessionStore(recipeId), device = cookDevice(), clock = Date.now, outbox = logOutbox(),
 } = {}) {
     // Kept out of the page's reactive data: only the views below are shown.
@@ -67,6 +68,8 @@ export function cookPage(recipeId, {
         offerSaved() {
             const found = store.load();
             if (!found) return;
+            // Without a recipe there is no other one to mistake it for.
+            if (recipeCreatedAt !== null && !isCookOf(found, recipeCreatedAt)) return;
             try {
                 this.saved = viewSaved(found, isFinished(found));
                 session = found;
@@ -114,7 +117,9 @@ export function cookPage(recipeId, {
 
         startCooking() {
             if (this.isSlip()) return;
-            const choice = { ...latest, servings: this.servings, units: this.units };
+            const choice = {
+                ...latest, recipeCreatedAt, servings: this.servings, units: this.units,
+            };
             this.enterCook(begin(choice, clock()));
             this.save();
         },
@@ -331,5 +336,5 @@ export function cookPage(recipeId, {
 }
 
 globalThis.document?.addEventListener('alpine:init', () => {
-    globalThis.Alpine.data('cookPage', (recipeId) => cookPage(recipeId));
+    globalThis.Alpine.data('cookPage', (recipeId, createdAt) => cookPage(recipeId, createdAt));
 });

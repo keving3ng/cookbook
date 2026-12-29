@@ -16,7 +16,7 @@ const pasta = fixture('sausage-pasta');
 const T0 = Date.UTC(2026, 11, 29, 18);
 const at = (minutes) => T0 + minutes * MINUTE;
 const choose = (recipe, servings = recipe.servings) => (
-    { recipe, revision: 3, servings, units: 'written' }
+    { recipe, recipeCreatedAt: T0 - 1, revision: 3, servings, units: 'written' }
 );
 const statuses = ({ state }) => Object.fromEntries(
     Object.entries(state.steps).map(([id, { status }]) => [id, status]),
