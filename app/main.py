@@ -1,5 +1,6 @@
 """Main FastAPI application"""
 from fastapi import FastAPI, Request
+from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import HTMLResponse
@@ -12,7 +13,10 @@ from app.config import PORT, HOST
 app = FastAPI(
     title="Recipe Manager",
     description="Self-hosted recipe manager for ingesting and displaying recipes",
-    version="1.0.0"
+    version="1.0.0",
+    # The built-in documentation pages load scripts from a CDN. /docs is served below.
+    docs_url=None,
+    redoc_url=None
 )
 
 # Mount static files
@@ -42,6 +46,18 @@ async def home(request: Request):
 async def recipe_detail(request: Request, recipe_id: int):
     """Serve the recipe detail page"""
     return templates.TemplateResponse("recipe.html", {"request": request, "recipe_id": recipe_id})
+
+
+@app.get("/docs", response_class=HTMLResponse, include_in_schema=False)
+async def api_docs():
+    """Serve the API documentation page from local files"""
+    return get_swagger_ui_html(
+        openapi_url=app.openapi_url,
+        title=f"{app.title} - API",
+        swagger_js_url="/static/vendor/swagger-ui-5.9.0/swagger-ui-bundle.js",
+        swagger_css_url="/static/vendor/swagger-ui-5.9.0/swagger-ui.css",
+        swagger_favicon_url="/static/vendor/swagger-ui-5.9.0/favicon-32x32.png",
+    )
 
 
 @app.get("/health")

@@ -1,7 +1,10 @@
 """Pydantic schemas for API validation"""
-from typing import Optional, List
+from typing import Annotated, Optional, List
 from datetime import datetime
-from pydantic import BaseModel, HttpUrl
+from pydantic import BaseModel, BeforeValidator
+
+# The images and tags columns may be null. Clients always get a list.
+NullableList = Annotated[List[str], BeforeValidator(lambda value: [] if value is None else value)]
 
 
 class RecipeCreate(BaseModel):
@@ -20,8 +23,8 @@ class RecipeResponse(BaseModel):
     prep_time: Optional[int] = None
     cook_time: Optional[int] = None
     servings: Optional[int] = None
-    images: List[str] = []
-    tags: List[str] = []
+    images: NullableList = []
+    tags: NullableList = []
     created_at: datetime
     updated_at: datetime
 

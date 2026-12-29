@@ -93,7 +93,7 @@ function recipeDetail(recipeId) {
                 const response = await fetch(`/api/recipes/${recipeId}`);
 
                 if (!response.ok) {
-                    throw new Error('Recipe not found');
+                    throw new Error(response.status === 404 ? 'Recipe not found' : 'Could not load this recipe. Please try again.');
                 }
 
                 this.recipe = await response.json();

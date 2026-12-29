@@ -2,14 +2,26 @@
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import or_
+from sqlalchemy import func, or_, select
 
-from app.database import get_db
+from app.database import fold_text, get_db
 from app.models.recipe import Recipe
 from app.schemas import RecipeCreate, RecipeResponse, RecipeList, ErrorResponse
 from app.services.scraper import RecipeScraperService
 
 router = APIRouter(prefix="/api/recipes", tags=["recipes"])
+
+
+def _contains(column, text: str):
+    """Match rows whose text column contains the text, ignoring case and accents"""
+    return func.instr(func.fold_text(column), fold_text(text)) > 0
+
+
+def _any_item_contains(column, text: str):
+    """Match rows where any string in a JSON list column contains the text"""
+    # Read the items through json_each: the stored JSON escapes accented letters.
+    item = func.json_each(column).table_valued("value")
+    return select(item.c.value).where(_contains(item.c.value, text)).exists()
 
 
 @router.post("", response_model=RecipeResponse, status_code=201)
@@ -66,14 +78,14 @@ async def list_recipes(
     # Apply search filter
     if search:
         search_filter = or_(
-            Recipe.title.ilike(f"%{search}%"),
-            Recipe.ingredients.cast(str).ilike(f"%{search}%")
+            _contains(Recipe.title, search),
+            _any_item_contains(Recipe.ingredients, search)
         )
         query = query.filter(search_filter)
 
     # Apply tag filter
     if tag:
-        query = query.filter(Recipe.tags.cast(str).ilike(f"%{tag}%"))
+        query = query.filter(_any_item_contains(Recipe.tags, tag))
 
     # Get total count
     total = query.count()

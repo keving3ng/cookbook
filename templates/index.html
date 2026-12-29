@@ -41,12 +41,14 @@
     <div class="recipes-section">
         <div class="recipes-header">
             <h2>My Recipes</h2>
-            <p class="recipe-count" x-text="`${recipes.length} recipe${recipes.length !== 1 ? 's' : ''}`"></p>
+            <p class="recipe-count" x-show="!loadError" x-text="`${recipes.length} recipe${recipes.length !== 1 ? 's' : ''}`"></p>
         </div>
 
         <div x-show="loadingRecipes" class="loading">Loading recipes...</div>
 
-        <div x-show="!loadingRecipes && recipes.length === 0" class="no-recipes">
+        <p x-show="loadError" class="error" x-text="loadError"></p>
+
+        <div x-show="!loadingRecipes && !loadError && recipes.length === 0" class="no-recipes">
             <p>No recipes found. Add your first recipe above!</p>
         </div>
 
@@ -96,6 +98,7 @@ function recipeManager() {
         searchQuery: '',
         loading: false,
         loadingRecipes: false,
+        loadError: '',
         error: '',
         success: '',
 
@@ -105,6 +108,7 @@ function recipeManager() {
 
         async loadRecipes() {
             this.loadingRecipes = true;
+            this.loadError = '';
             try {
                 const url = new URL('/api/recipes', window.location.origin);
                 if (this.searchQuery) {
@@ -112,10 +116,15 @@ function recipeManager() {
                 }
 
                 const response = await fetch(url);
+                if (!response.ok) {
+                    throw new Error(`Server answered ${response.status}`);
+                }
                 const data = await response.json();
                 this.recipes = data.recipes;
             } catch (err) {
                 console.error('Failed to load recipes:', err);
+                this.recipes = [];
+                this.loadError = 'Could not load recipes. Please try again.';
             } finally {
                 this.loadingRecipes = false;
             }

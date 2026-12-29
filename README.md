@@ -100,7 +100,7 @@ python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 3000
 
 Once the application is running, access the interactive API documentation at:
 - Swagger UI: `http://localhost:3000/docs`
-- ReDoc: `http://localhost:3000/redoc`
+- OpenAPI schema: `http://localhost:3000/openapi.json`
 
 ### API Endpoints
 
@@ -137,12 +137,17 @@ cookbook/
 ├── static/
 │   ├── css/
 │   │   └── style.css        # Application styles
-│   └── js/
-│       └── app.js           # JavaScript utilities
+│   ├── js/
+│   │   └── app.js           # JavaScript utilities
+│   └── vendor/              # Third-party scripts, with their licences
 ├── templates/
 │   ├── base.html            # Base template
 │   ├── index.html           # Home page
 │   └── recipe.html          # Recipe detail page
+├── tests/                   # Python tests
+│   └── js/                  # JavaScript tests
+├── scripts/
+│   └── test.sh              # Runs all tests
 ├── data/                    # Database storage (created at runtime)
 ├── .dockerignore
 ├── .env.example
@@ -151,6 +156,8 @@ cookbook/
 ├── Dockerfile
 ├── PRD.md                   # Product requirements
 ├── README.md
+├── package.json             # JavaScript test command
+├── requirements-dev.txt     # Test dependencies
 └── requirements.txt
 ```
 
@@ -168,9 +175,12 @@ cookbook/
 ### Running Tests
 
 ```bash
-# TODO: Add tests
-pytest
+scripts/test.sh
 ```
+
+This runs the Python tests (`tests/`) and the JavaScript tests (`tests/js/`), and fails if either fails. You need [uv](https://docs.astral.sh/uv/) and Node.js 22 or newer. uv fetches Python 3.11 and the pinned requirements itself, so there is nothing to install first.
+
+The tests use a temporary database and never reach a live site.
 
 ### Database Migrations
 
