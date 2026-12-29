@@ -22,3 +22,8 @@ DATABASE_URL = f"sqlite:///{DATABASE_PATH}"
 # AI drafts. Without a key drafting is off and everything else works.
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
 COOKBOOK_MODEL = os.getenv("COOKBOOK_MODEL", "").strip() or "claude-opus-5-6"
+
+# Names the app accepts changes at, besides localhost and plain IP addresses. Comma separated.
+COOKBOOK_HOSTS = frozenset(
+    name.strip().lower() for name in os.getenv("COOKBOOK_HOSTS", "").split(",") if name.strip()
+)

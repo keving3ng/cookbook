@@ -258,9 +258,10 @@ def test_cookbook_20_a_second_plain_request_reuses_the_draft(client, draft, reci
     assert (asked.status_code, asked.json()["revision"], len(fresh.calls)) == (201, 2, 1)
 
 
-@pytest.mark.parametrize(
-    "headers", [{"Origin": "https://other.example"}, {"Origin": "null"}, {"Sec-Fetch-Site": "cross-site"}]
-)
+@pytest.mark.parametrize("headers", [
+    {"Origin": "https://other.example"}, {"Origin": "null"}, {"Origin": "http://["}, {"Sec-Fetch-Site": "cross-site"},
+    {"Origin": "http://rebound.example", "Host": "rebound.example"},
+])
 def test_cookbook_20_a_write_from_another_site_is_refused(client, recipe_id, headers):
     model = FakeModel(as_reply(fixture()))
     app.dependency_overrides[get_draft_model] = lambda: model
@@ -269,8 +270,10 @@ def test_cookbook_20_a_write_from_another_site_is_refused(client, recipe_id, hea
         assert (refused.status_code, model.calls, revisions()) == (403, [], [])
         assert client.delete(f"/api/recipes/{recipe_id}", headers=headers).status_code == 403
         assert client.get(f"/api/recipes/{recipe_id}", headers=headers).status_code == 200
+        by_address = {"Origin": "http://192.168.0.9:3000", "Host": "192.168.0.9:3000"}
+        assert client.post(f"/api/recipes/{recipe_id}/draft", headers=by_address).status_code == 201
         own = client.post(f"/api/recipes/{recipe_id}/draft", headers={"Origin": "http://testserver"})
-        assert own.status_code == 201, own.text
+        assert own.status_code == 200, own.text
     finally:
         app.dependency_overrides.clear()
 

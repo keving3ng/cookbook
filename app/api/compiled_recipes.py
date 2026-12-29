@@ -164,7 +164,10 @@ def check_compiled_recipe(
     "/{recipe_id}/draft",
     response_model=CompiledRecipeResponse,
     status_code=201,
-    responses={status: {"model": ErrorResponse} for status in (404, 409, 502, 503, 504)},
+    responses={
+        200: {"model": CompiledRecipeResponse},
+        **{status: {"model": ErrorResponse} for status in (404, 409, 502, 503, 504)},
+    },
 )
 def draft_compiled_recipe(
     recipe_id: int,

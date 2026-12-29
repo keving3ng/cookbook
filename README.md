@@ -141,7 +141,7 @@ Once the application is running, access the interactive API documentation at:
 - `GET /api/recipes/{id}/compiled` - Get the newest compiled revision and its problems (`?status=ready` for the newest ready one)
 - `PUT /api/recipes/{id}/compiled` - Save a compiled revision
 - `POST /api/recipes/{id}/compiled/check` - List the problems a draft would have, without saving it
-- `POST /api/recipes/{id}/draft` - Draft a compiled revision with an AI model (503 without an API key)
+- `POST /api/recipes/{id}/draft` - Draft a compiled revision with an AI model (503 without an API key). When the newest revision is already a draft it is returned and no model is called, unless the body has `new_draft` true
 - `POST /api/recipes/{id}/cook-logs` - Save the step timings of one finished cook. Sending the same cook again replaces them
 - `GET /health` - Health check endpoint
 
@@ -155,6 +155,7 @@ Environment variables (optional):
 | `DATABASE_PATH` | /data/recipes.db | SQLite database path |
 | `ANTHROPIC_API_KEY` | none | Key for AI drafts. Without it drafting is off and everything else works |
 | `COOKBOOK_MODEL` | claude-opus-5-6 | Claude model that writes drafts |
+| `COOKBOOK_HOSTS` | none | Names the app accepts changes at, comma separated. `localhost` and plain IP addresses always work; a name such as `cook.example` must be listed here or saving, deleting and drafting are refused. A proxy must pass the `Host` header on unchanged |
 
 Drafting sends the recipe's title, servings, times, ingredients and instructions to Anthropic, and nothing else. The default model needs an account that allows 30-day data retention. With Docker Compose, put the key in a `.env` file next to `docker-compose.yml`.
 

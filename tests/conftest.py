@@ -10,6 +10,7 @@ os.environ["DATABASE_PATH"] = os.path.join(_tmp.name, "recipes.db")
 # A key in the environment or in .env must never reach a test. Empty values win over .env.
 os.environ["ANTHROPIC_API_KEY"] = ""
 os.environ["COOKBOOK_MODEL"] = ""
+os.environ["COOKBOOK_HOSTS"] = "testserver"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
