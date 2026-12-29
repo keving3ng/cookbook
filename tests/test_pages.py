@@ -3,6 +3,8 @@ from html.parser import HTMLParser
 
 import pytest
 
+from app import config
+
 
 class AssetParser(HTMLParser):
     def __init__(self):
@@ -17,7 +19,7 @@ class AssetParser(HTMLParser):
             self.assets.append(attrs["href"])
 
 
-@pytest.mark.parametrize("path", ["/", "/recipes/1", "/docs"])
+@pytest.mark.parametrize("path", ["/", "/import", "/recipes/1", "/docs"])
 def test_page_assets_are_served_by_this_app(client, path):
     page = client.get(path)
     assert page.status_code == 200
@@ -39,3 +41,13 @@ def test_recipe_page_keeps_its_logic_in_a_module_loaded_before_alpine(client):
     assert module < page.index("alpinejs")
     assert page.count("<script") == 2
     assert 'href="/recipes/7/cook"' in page
+
+
+def test_import_page_says_when_drafting_is_off(client, monkeypatch):
+    page = client.get("/import").text
+    assert "Drafting is off." in page and 'importPage(null)' in page
+    assert page.index("/static/js/import-page.js") < page.index("alpinejs")
+    monkeypatch.setattr(config, "ANTHROPIC_API_KEY", "test-key")
+    page = client.get("/import?recipe=7").text
+    assert "Drafting is off." not in page and "importPage(7)" in page
+    assert "test-key" not in page

@@ -111,6 +111,35 @@ def test_a_good_reply_is_saved_as_a_draft(client, draft, recipe_id):
     assert original(recipe_id) == before
 
 
+@pytest.mark.parametrize("source", ["link", "text"])
+def test_an_import_ends_in_a_draft(client, draft, fake_site, source):
+    parts = ORIGINALS["sausage-pasta"]
+    if source == "link":
+        page = {
+            "@context": "https://schema.org", "@type": "Recipe", "name": "Pasta",
+            "recipeIngredient": parts["ingredients"], "recipeInstructions": parts["instructions"],
+        }
+        fake_site.add(
+            "https://example.com/new-pasta",
+            f'<script type="application/ld+json">{json.dumps(page)}</script>',
+        )
+        saved = client.post("/api/recipes", json={"url": "https://example.com/new-pasta"})
+    else:
+        saved = client.post("/api/recipes/text", json={"title": "Pasta", **parts})
+    assert saved.status_code == 201, saved.text
+
+    recipe_id = saved.json()["id"]
+    before = original(recipe_id)
+    # Drafting is off, and then the model fails. The original stays as it was.
+    assert client.post(f"/api/recipes/{recipe_id}/draft").status_code == 503
+    assert draft(FakeModel(DraftFailed("busy")), recipe_id).status_code == 502
+    assert original(recipe_id) == before
+
+    response = draft(FakeModel(as_reply(fixture())), recipe_id)
+    assert (response.status_code, response.json()["problems"]) == (201, [])
+    assert original(recipe_id) == before
+
+
 def test_errors_are_sent_back_once(draft):
     model = FakeModel(broken(), as_reply(fixture()))
     response = draft(model)

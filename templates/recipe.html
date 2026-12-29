@@ -46,6 +46,7 @@
             </div>
 
             <p x-show="notice" class="notice" role="status" x-text="notice"></p>
+            <p x-show="uncompiled" class="draft-link"><a href="/import?recipe={{ recipe_id }}">See or make its draft</a></p>
 
             <!-- Compiled recipe -->
             <template x-if="view">

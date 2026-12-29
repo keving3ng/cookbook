@@ -33,6 +33,8 @@ export function recipePage(recipeId) {
         error: '',
         /** Why the original text is shown. */
         notice: '',
+        /** True when the server says there is no ready version, not when loading it failed. */
+        uncompiled: false,
 
         async init() {
             try {
@@ -45,7 +47,10 @@ export function recipePage(recipeId) {
                     }),
                 ]);
                 if (compiled) this.showCompiled(compiled);
-                else if (compiled === null) this.notice = 'This recipe has not been compiled yet, so its amounts cannot be changed.';
+                else if (compiled === null) {
+                    this.uncompiled = true;
+                    this.notice = 'This recipe has not been compiled yet, so its amounts cannot be changed.';
+                }
                 else this.showOriginalAfterError();
                 this.recipe = recipe;
             } catch (error) {

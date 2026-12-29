@@ -4,26 +4,9 @@
 
 {% block content %}
 <div x-data="recipeManager()">
-    <!-- Add Recipe Form -->
     <div class="add-recipe-section">
-        <h2>Add New Recipe</h2>
-        <form @submit.prevent="addRecipe" class="add-recipe-form">
-            <div class="form-group">
-                <input
-                    type="url"
-                    x-model="newRecipeUrl"
-                    placeholder="Enter recipe URL (e.g., https://www.allrecipes.com/...)"
-                    required
-                    :disabled="loading"
-                >
-                <button type="submit" :disabled="loading">
-                    <span x-show="!loading">Add Recipe</span>
-                    <span x-show="loading">Adding...</span>
-                </button>
-            </div>
-            <p x-show="error" class="error" x-text="error"></p>
-            <p x-show="success" class="success" x-text="success"></p>
-        </form>
+        <a href="/import" class="btn btn-cook">Add a recipe</a>
+        <p>From a link or pasted text</p>
     </div>
 
     <!-- Search Bar -->
@@ -94,13 +77,9 @@
 function recipeManager() {
     return {
         recipes: [],
-        newRecipeUrl: '',
         searchQuery: '',
-        loading: false,
         loadingRecipes: false,
         loadError: '',
-        error: '',
-        success: '',
 
         init() {
             this.loadRecipes();
@@ -127,41 +106,6 @@ function recipeManager() {
                 this.loadError = 'Could not load recipes. Please try again.';
             } finally {
                 this.loadingRecipes = false;
-            }
-        },
-
-        async addRecipe() {
-            this.loading = true;
-            this.error = '';
-            this.success = '';
-
-            try {
-                const response = await fetch('/api/recipes', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({ url: this.newRecipeUrl }),
-                });
-
-                if (!response.ok) {
-                    const error = await response.json();
-                    throw new Error(error.detail || 'Failed to add recipe');
-                }
-
-                const recipe = await response.json();
-                this.success = `Recipe "${recipe.title}" added successfully!`;
-                this.newRecipeUrl = '';
-                await this.loadRecipes();
-
-                // Clear success message after 3 seconds
-                setTimeout(() => {
-                    this.success = '';
-                }, 3000);
-            } catch (err) {
-                this.error = err.message;
-            } finally {
-                this.loading = false;
             }
         },
 

@@ -1,10 +1,13 @@
 """Main FastAPI application"""
+from typing import Optional
+
 from fastapi import FastAPI, Request
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import HTMLResponse
 
+from app import config
 from app.api.compiled_recipes import router as compiled_recipes_router
 from app.api.recipes import router as recipes_router
 from app.database import init_db
@@ -42,6 +45,15 @@ async def startup_event():
 async def home(request: Request):
     """Serve the main web UI"""
     return templates.TemplateResponse("index.html", {"request": request})
+
+
+@app.get("/import", response_class=HTMLResponse)
+async def import_recipe(request: Request, recipe: Optional[int] = None):
+    """Serve the import page. `recipe` is a saved recipe that may still need a draft"""
+    return templates.TemplateResponse(
+        "import.html",
+        {"request": request, "recipe_id": recipe, "drafting": bool(config.ANTHROPIC_API_KEY)},
+    )
 
 
 @app.get("/recipes/{recipe_id}", response_class=HTMLResponse)

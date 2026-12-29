@@ -1,12 +1,24 @@
 """Recipe API endpoints"""
 from typing import Optional
+from uuid import uuid4
+
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session
+from fastapi.responses import JSONResponse
 from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
 
 from app.database import fold_text, get_db
 from app.models.recipe import Recipe
-from app.schemas import RecipeCreate, RecipeResponse, RecipeList, ErrorResponse
+from app.schemas import (
+    ErrorResponse,
+    ExistingRecipeResponse,
+    RecipeCreate,
+    RecipeList,
+    RecipeResponse,
+    RecipeTextCreate,
+)
+from app.services.page_fetcher import clean_link
 from app.services.scraper import RecipeScraperService
 
 router = APIRouter(prefix="/api/recipes", tags=["recipes"])
@@ -24,38 +36,106 @@ def _any_item_contains(column, text: str):
     return select(item.c.value).where(_contains(item.c.value, text)).exists()
 
 
-@router.post("", response_model=RecipeResponse, status_code=201)
-async def create_recipe(
+def _saved_link(db: Session, *urls: str) -> Optional[JSONResponse]:
+    """The answer for a link that is already saved, or None"""
+    recipe_id = db.query(Recipe.id).filter(Recipe.url.in_(urls)).limit(1).scalar()
+    if recipe_id is None:
+        return None
+    existing = ExistingRecipeResponse(detail="This link is already saved.", recipe_id=recipe_id)
+    return JSONResponse(existing.model_dump(), status_code=409)
+
+
+# A plain function, not async, so a slow site does not hold up other requests.
+@router.post(
+    "",
+    response_model=RecipeResponse,
+    status_code=201,
+    responses={400: {"model": ErrorResponse}, 409: {"model": ExistingRecipeResponse}},
+)
+def create_recipe(
     recipe_data: RecipeCreate,
     db: Session = Depends(get_db)
 ):
     """
     Create a new recipe by scraping from URL
 
-    - Checks for duplicate URLs
-    - Scrapes recipe data from the provided URL
-    - Stores in database
+    - Answers 409 with the id of the recipe when the link is already saved
+    - Answers 400 with the reason when the page cannot be read
+    - Links to private or local networks are refused
     """
-    # Check if URL already exists
-    existing = db.query(Recipe).filter(Recipe.url == recipe_data.url).first()
-    if existing:
-        raise HTTPException(status_code=409, detail="Recipe with this URL already exists")
-
-    # Scrape recipe data
     try:
+        # Links saved by older versions were stored as they were typed.
+        saved = _saved_link(db, recipe_data.url.strip(), clean_link(recipe_data.url))
+        if saved:
+            return saved
+        # Give the connection back while the site answers.
+        db.close()
         scraped_data = RecipeScraperService.scrape_recipe(recipe_data.url)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to scrape recipe: {str(e)}")
 
-    # Create recipe in database
-    db_recipe = Recipe(**scraped_data)
-    db.add(db_recipe)
+    # The link may have led to a page that was saved before.
+    saved = _saved_link(db, scraped_data["url"])
+    if saved:
+        return saved
+    recipe = Recipe(**scraped_data)
+    db.add(recipe)
+    try:
+        db.commit()
+    except IntegrityError:
+        # Another request saved the same link since the check above.
+        db.rollback()
+        saved = _saved_link(db, scraped_data["url"])
+        if saved:
+            return saved
+        raise
+    db.refresh(recipe)
+    return recipe
+
+
+@router.post(
+    "/text",
+    response_model=RecipeResponse,
+    status_code=201,
+    responses={422: {"model": ErrorResponse}},
+)
+def create_recipe_from_text(
+    recipe_data: RecipeTextCreate,
+    db: Session = Depends(get_db)
+):
+    """
+    Save a pasted recipe, already split into its parts
+
+    - Needs a title, at least one ingredient and at least one instruction
+    - Blank lines are left out
+    """
+    title = recipe_data.title.strip()
+    ingredients = [line.strip() for line in recipe_data.ingredients if line.strip()]
+    instructions = [line.strip() for line in recipe_data.instructions if line.strip()]
+    missing = [
+        name
+        for name, value in (
+            ("a title", title),
+            ("at least one ingredient", ingredients),
+            ("at least one instruction", instructions),
+        )
+        if not value
+    ]
+    if missing:
+        raise HTTPException(status_code=422, detail=f"Please add {' and '.join(missing)}.")
+
+    recipe = Recipe(
+        url=f"manual:{uuid4()}",
+        title=title,
+        description=(recipe_data.description or "").strip() or None,
+        ingredients=ingredients,
+        instructions=instructions,
+        servings=recipe_data.servings,
+    )
+    db.add(recipe)
     db.commit()
-    db.refresh(db_recipe)
-
-    return db_recipe
+    db.refresh(recipe)
+    return recipe
 
 
 @router.get("", response_model=RecipeList)

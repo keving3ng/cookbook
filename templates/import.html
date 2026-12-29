@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block title %}Add a recipe{% endblock %}
+
+{% block scripts %}<script type="module" src="/static/js/import-page.js"></script>{% endblock %}
+
+{% block content %}
+<div x-data="importPage({{ 'null' if recipe_id is none else recipe_id }})" class="import-page">
+    <h1>Add a recipe</h1>
+
+    {% if not drafting %}
+    <p class="notice" x-show="stage === 'input'">
+        <strong>Drafting is off.</strong> No API key is set, so recipes are saved with their original text only.
+        To turn drafting on, set <code>ANTHROPIC_API_KEY</code> on the server and restart it.
+    </p>
+    {% endif %}
+
+    <!-- 1. The link or the text -->
+    <section class="import-card" x-show="stage === 'input' || (stage === 'saving' && !recipe)">
+        <div class="import-choice" role="group" aria-label="Where the recipe comes from">
+            <button type="button" :aria-pressed="source === 'link'" :disabled="stage === 'saving'" @click="choose('link')">From a link</button>
+            <button type="button" :aria-pressed="source === 'text'" :disabled="stage === 'saving'" @click="choose('text')">Paste text</button>
+        </div>
+
+        <div role="alert">
+            <template x-if="error">
+                <div class="error">
+                    <p x-text="error"></p>
+                    <template x-if="source === 'link'">
+                        <div>
+                            <p>You can copy the recipe from the page and paste it here instead.</p>
+                            <button type="button" class="btn" @click="choose('text')">Paste the text</button>
+                        </div>
+                    </template>
+                </div>
+            </template>
+        </div>
+
+        <form x-show="source === 'link'" @submit.prevent="addLink">
+            <label for="link">Link to the recipe</label>
+            <input id="link" type="url" x-model="link" required placeholder="https://" autocomplete="off" :disabled="stage === 'saving'">
+            <button type="submit" :disabled="stage === 'saving'">Add recipe</button>
+        </form>
+
+        <form x-show="source === 'text' && !parts" @submit.prevent="split">
+            <label for="pasted">Recipe text</label>
+            <p id="pasted-hint" class="hint">Paste everything: the title, the ingredients and the instructions. You can correct how it is split next.</p>
+            <textarea id="pasted" x-model="pasted" rows="12" required aria-describedby="pasted-hint"></textarea>
+            <button type="submit">Continue</button>
+        </form>
+
+        <template x-if="source === 'text' && parts">
+            <form @submit.prevent="addText">
+                <p>Check that each part is in the right place. This is saved as the original recipe.</p>
+                <fieldset :disabled="stage === 'saving'">
+                    <label for="title">Title</label>
+                    <input id="title" type="text" x-model="parts.title">
+                    <label for="servings">Servings, if you know</label>
+                    <input id="servings" type="number" min="1" max="1000" x-model="parts.servings">
+                    <label for="ingredients">Ingredients, one on each line</label>
+                    <p class="hint missing" x-show="!parts.ingredients.trim()">No ingredients found. Add at least one.</p>
+                    <textarea id="ingredients" rows="8" x-model="parts.ingredients"></textarea>
+                    <label for="instructions">Instructions, one step on each line</label>
+                    <p class="hint missing" x-show="!parts.instructions.trim()">No instructions found. Add at least one.</p>
+                    <textarea id="instructions" rows="8" x-model="parts.instructions"></textarea>
+                    <label for="notes">Everything else</label>
+                    <p class="hint">Kept with the recipe, but not used for the draft.</p>
+                    <textarea id="notes" rows="3" x-model="parts.notes"></textarea>
+                    <div class="import-actions">
+                        <button type="submit">Save recipe</button>
+                        <button type="button" class="btn" @click="parts = null">Back to the text</button>
+                    </div>
+                </fieldset>
+            </form>
+        </template>
+    </section>
+
+    <p x-show="stage === 'loading'" class="loading">Loading...</p>
+
+    <!-- 2. Progress and result -->
+    <section class="import-card" x-show="stage !== 'input' && stage !== 'loading'">
+        <h2 x-show="recipe" x-text="recipe?.title"></h2>
+        <div role="status">
+            <ol class="import-progress">
+                <li :class="recipe && 'finished'">
+                    <span x-text="recipe ? 'Original saved' : (source === 'link' ? 'Reading the page and saving the original...' : 'Saving the original...')"></span>
+                </li>
+                <li :class="{ finished: stage === 'drafted', failed: stage === 'undrafted' }">
+                    <span x-text="{ saving: 'Make a draft', drafting: 'Making a draft...', drafted: 'Draft made', undrafted: 'No draft yet' }[stage]"></span>
+                </li>
+            </ol>
+        </div>
+        <progress x-show="stage === 'saving' || stage === 'drafting'" aria-label="Working"></progress>
+        <p x-show="stage === 'drafting'">This can take a few minutes. The recipe is already saved, so you can leave this page and come back.</p>
+
+        <template x-if="stage === 'undrafted'">
+            <div>
+                <p x-show="error" class="error" role="alert" x-text="error"></p>
+                <p x-show="draftingOff">To turn drafting on, set <code>ANTHROPIC_API_KEY</code> on the server and restart it. Then try again here.</p>
+                <p>The original recipe is saved.</p>
+                <div class="import-actions">
+                    <button type="button" class="btn btn-cook" @click="tryAgain" x-text="error ? 'Try again' : 'Make a draft'"></button>
+                    <a class="btn" :href="`/recipes/${recipe.id}`">Open recipe</a>
+                </div>
+            </div>
+        </template>
+
+        <template x-if="stage === 'drafted'">
+            <div>
+                <p x-show="draft.status === 'ready'">This recipe is ready to cook.</p>
+                <p x-show="draft.status === 'draft'">The draft still has to be checked. Until then the recipe page shows the original text.</p>
+                <template x-if="problems.length > 0">
+                    <div>
+                        <h3>To check</h3>
+                        <ul class="import-problems">
+                            <template x-for="(problem, index) in problems" :key="index">
+                                <li><strong x-text="problem.level === 'error' ? 'Must be fixed:' : 'Worth a look:'"></strong> <span x-text="problem.message"></span></li>
+                            </template>
+                        </ul>
+                    </div>
+                </template>
+                <div class="import-actions">
+                    <a class="btn btn-cook" :href="`/recipes/${recipe.id}`">Open recipe</a>
+                    <a class="btn" href="/import">Add another</a>
+                </div>
+            </div>
+        </template>
+    </section>
+</div>
+{% endblock %}

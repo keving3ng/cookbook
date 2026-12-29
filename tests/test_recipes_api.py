@@ -1,7 +1,12 @@
 """Tests for the recipe API."""
+import json
+import re
+
 import pytest
 import requests
 from sqlalchemy import null
+
+from app.api import recipes
 
 RECIPE_URL = "https://example.com/creme-brulee"
 RECIPE_HTML = """
@@ -25,28 +30,6 @@ RECIPE_HTML = """
 }
 </script></head><body></body></html>
 """
-
-
-@pytest.fixture
-def fake_site(monkeypatch):
-    """Replace the scraper's HTTP call. Returns the list of URLs it asked for."""
-    calls = []
-
-    def install(html=RECIPE_HTML, error=None):
-        def fake_get(url, **kwargs):
-            calls.append(url)
-            if error:
-                raise error
-            response = requests.Response()
-            response.status_code = 200
-            response.url = url
-            response._content = html.encode()
-            return response
-
-        monkeypatch.setattr(requests, "get", fake_get)
-        return calls
-
-    return install
 
 
 def titles(response):
@@ -160,12 +143,12 @@ def test_delete_missing_recipe(client):
 
 
 def test_add_recipe(client, fake_site):
-    calls = fake_site()
+    fake_site.add(RECIPE_URL, RECIPE_HTML)
 
-    response = client.post("/api/recipes", json={"url": RECIPE_URL})
+    response = client.post("/api/recipes", json={"url": f" {RECIPE_URL}#comments "})
 
     assert response.status_code == 201, response.text
-    assert calls == [RECIPE_URL]
+    assert fake_site.calls == [RECIPE_URL]
     body = response.json()
     expected = {
         "url": RECIPE_URL,
@@ -183,25 +166,114 @@ def test_add_recipe(client, fake_site):
     assert client.get(f"/api/recipes/{body['id']}").json() == body
 
 
-def test_add_duplicate_url_is_refused_without_fetching(client, add_recipe, fake_site):
-    calls = fake_site()
-    add_recipe(url=RECIPE_URL)
-    assert client.post("/api/recipes", json={"url": RECIPE_URL}).status_code == 409
-    assert calls == []
+@pytest.mark.parametrize(
+    "typed", [RECIPE_URL, "HTTPS://Example.com:443/creme-brulee#top"], ids=["same", "other-form"]
+)
+def test_a_saved_link_names_the_recipe_without_fetching(client, add_recipe, fake_site, typed):
+    recipe_id = add_recipe(url=RECIPE_URL)
+    response = client.post("/api/recipes", json={"url": typed})
+    assert response.status_code == 409
+    assert response.json() == {"detail": "This link is already saved.", "recipe_id": recipe_id}
+    assert fake_site.calls == []
+
+
+def test_a_link_saved_by_an_older_version_is_found_as_it_was_typed(client, add_recipe, fake_site):
+    recipe_id = add_recipe(url="https://Example.com/a#b")
+    response = client.post("/api/recipes", json={"url": "https://Example.com/a#b"})
+    assert (response.status_code, response.json()["recipe_id"]) == (409, recipe_id)
+
+
+def test_a_link_that_redirects_to_a_saved_page_names_that_recipe(client, add_recipe, fake_site):
+    fake_site.add("https://short.example/x", location=RECIPE_URL)
+    fake_site.add(RECIPE_URL, RECIPE_HTML)
+    recipe_id = add_recipe(url=RECIPE_URL)
+    response = client.post("/api/recipes", json={"url": "https://short.example/x"})
+    assert (response.status_code, response.json()["recipe_id"]) == (409, recipe_id)
+
+
+def test_the_same_link_added_twice_at_once_is_saved_once(client, add_recipe, fake_site, monkeypatch):
+    fake_site.add(RECIPE_URL, RECIPE_HTML)
+    look_up, lookups = recipes._saved_link, []
+
+    def saved_link(db, *urls):
+        lookups.append(urls)
+        if len(lookups) == 2:  # Both have fetched the page, and the other request saves first.
+            add_recipe(url=RECIPE_URL)
+            return None
+        return look_up(db, *urls)
+
+    monkeypatch.setattr(recipes, "_saved_link", saved_link)
+    response = client.post("/api/recipes", json={"url": RECIPE_URL})
+    assert (response.status_code, response.json()["recipe_id"]) == (409, 1)
+    assert client.get("/api/recipes").json()["total"] == 1
+
+
+def ld_json(**fields):
+    recipe = {"@context": "https://schema.org", "@type": "Recipe", **fields}
+    return f'<html><script type="application/ld+json">{json.dumps(recipe)}</script></html>'
 
 
 @pytest.mark.parametrize(
-    "url, site",
+    "url, page, reason",
     [
-        ("not a url", {}),
-        (RECIPE_URL, {"error": requests.ConnectionError("site is down")}),
-        (RECIPE_URL, {"html": '<html lang="en"><body>No recipe here</body></html>'}),
+        ("not a url", None, "Only links that start with http"),
+        (RECIPE_URL, None, "could not be reached"),
+        (RECIPE_URL, "<html>No recipe here</html>", "No recipe could be found"),
+        (RECIPE_URL, ld_json(name="Pie", recipeIngredient=["1 apple"]), "Only part of a recipe"),
+        # The library would fetch this link again by itself if it were handed the empty page.
+        (RECIPE_URL, "", "empty page"),
+        # Nor may it fetch what this page names. MarleySpoon's own scraper would.
+        (
+            "https://marleyspoon.com/menu/12-pie",
+            '<script>gon.current_brand="ms";gon.current_country="US";gon.api_token="t";'
+            'gon.api_host="http://127.0.0.1";</script>',
+            "No recipe could be found",
+        ),
     ],
-    ids=["bad-url", "site-down", "no-recipe"],
+    ids=["bad-url", "site-down", "no-recipe", "no-instructions", "empty", "page-names-a-host"],
 )
-def test_failed_add_stores_nothing(client, fake_site, url, site):
-    fake_site(**site)
+def test_failed_add_stores_nothing(client, fake_site, monkeypatch, url, page, reason):
+    used = []
+    monkeypatch.setattr(requests.Session, "request", lambda *args, **kwargs: used.append(args))
+    if page is not None:
+        fake_site.add(url, page)
     response = client.post("/api/recipes", json={"url": url})
     assert response.status_code == 400
-    assert response.json()["detail"]
+    assert reason in response.json()["detail"]
+    assert client.get("/api/recipes").json()["total"] == 0
+    assert used == []
+
+
+# --- Pasted text
+
+PASTED = {
+    "title": " Toast ", "servings": 2, "description": "Crisp.\n",
+    "ingredients": ["2 slices bread", "", " butter "], "instructions": ["Toast the bread.", " "],
+}
+
+
+def test_pasted_text_is_saved_without_blank_lines(client):
+    response = client.post("/api/recipes/text", json=PASTED)
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert (body["title"], body["servings"], body["description"]) == ("Toast", 2, "Crisp.")
+    assert body["ingredients"] == ["2 slices bread", "butter"]
+    assert body["instructions"] == ["Toast the bread."]
+    assert re.fullmatch(r"manual:[0-9a-f-]{36}", body["url"])
+    assert client.get(f"/api/recipes/{body['id']}").json() == body
+    # The same text again is another recipe.
+    assert client.post("/api/recipes/text", json=PASTED).json()["url"] != body["url"]
+
+
+@pytest.mark.parametrize(
+    "change, missing",
+    [
+        ({"title": " "}, "Please add a title."),
+        ({"ingredients": [" "]}, "Please add at least one ingredient."),
+        ({"instructions": []}, "Please add at least one instruction."),
+    ],
+)
+def test_pasted_text_needs_every_part(client, change, missing):
+    response = client.post("/api/recipes/text", json=PASTED | change)
+    assert (response.status_code, response.json()["detail"]) == (422, missing)
     assert client.get("/api/recipes").json()["total"] == 0

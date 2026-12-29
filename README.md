@@ -4,7 +4,7 @@ A self-hosted web application for ingesting recipes from URLs and displaying the
 
 ## Features
 
-- **Recipe Ingestion**: Add recipes from any URL (supports major recipe sites)
+- **Recipe Ingestion**: Add recipes from a link (supports major recipe sites) or from pasted text
 - **Smart Parsing**: Uses JSON-LD schema.org/Recipe with HTML scraping fallback
 - **Clean Interface**: Grid/card view with search functionality
 - **Recipe Details**: Full recipe view with servings adjustment
@@ -81,10 +81,13 @@ In Docker, use `docker exec recipe-manager python -m app.seed`. You can run it a
 
 ### Adding Recipes
 
-1. Navigate to the home page
-2. Paste a recipe URL in the "Add New Recipe" form
-3. Click "Add Recipe"
-4. The recipe will be scraped and added to your collection
+1. Click "Add a recipe"
+2. Enter a link, or paste the recipe's text and check how it was split into title, ingredients and instructions
+3. The original is saved first, and then an AI model drafts the structured recipe. If drafting is off or fails, the recipe stays saved and you can try again later
+
+A link that is already saved opens the existing recipe. When a site cannot be read, paste the text instead.
+
+The server only opens public `http` and `https` addresses. Links that lead to a private or local network are refused, also after a redirect.
 
 **Supported Sites**: Works with most major recipe websites including AllRecipes, Serious Eats, NYT Cooking, Food Network, and many more.
 
@@ -115,7 +118,8 @@ Once the application is running, access the interactive API documentation at:
 
 ### API Endpoints
 
-- `POST /api/recipes` - Add recipe from URL
+- `POST /api/recipes` - Add recipe from URL (409 with `recipe_id` when it is already saved)
+- `POST /api/recipes/text` - Save a pasted recipe: `title`, `ingredients`, `instructions`, and optionally `servings` and `description`
 - `GET /api/recipes` - List all recipes (with search/filter)
 - `GET /api/recipes/{id}` - Get single recipe
 - `DELETE /api/recipes/{id}` - Delete recipe
@@ -154,7 +158,8 @@ cookbook/
 │   │   ├── anthropic_model.py   # Calls Claude
 │   │   ├── compiled_recipes.py  # Saves and finds revisions
 │   │   ├── drafting.py      # Drafts a compiled recipe with an AI model
-│   │   └── scraper.py       # Recipe scraping service
+│   │   ├── page_fetcher.py  # Fetches linked pages, public addresses only
+│   │   └── scraper.py       # Reads the recipe from a page
 │   ├── config.py            # Application configuration
 │   ├── database.py          # Database connection
 │   ├── main.py              # FastAPI application
@@ -166,11 +171,14 @@ cookbook/
 │   ├── js/
 │   │   ├── engine/          # Scaling, formatting and step order, no DOM access
 │   │   ├── app.js           # JavaScript utilities
+│   │   ├── import-page.js   # Import page: saving, drafting and trying again
+│   │   ├── recipe-text.js   # Splits pasted text into its parts, no DOM access
 │   │   ├── recipe-page.js   # Recipe page: loading and controls
 │   │   └── recipe-view.js   # What the recipe page shows, no DOM access
 │   └── vendor/              # Third-party scripts, with their licences
 ├── templates/
 │   ├── base.html            # Base template
+│   ├── import.html          # Import page
 │   ├── index.html           # Home page
 │   └── recipe.html          # Recipe detail page
 ├── tests/                   # Python tests
@@ -230,7 +238,7 @@ alembic upgrade head
 - Verify the URL is accessible
 - Check if the site is supported by recipe-scrapers
 - Some sites may block automated scraping
-- Try accessing the recipe in a browser first
+- Try accessing the recipe in a browser first, then copy its text and use "Paste text"
 
 ### Database Issues
 
@@ -268,7 +276,6 @@ MIT License - See LICENSE file for details
 - [ ] Recipe editing after ingestion
 
 ### Future Considerations
-- Manual recipe entry
 - Meal planning features
 - Shopping list generation
 - Recipe notes and ratings

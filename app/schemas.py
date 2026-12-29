@@ -12,6 +12,18 @@ class RecipeCreate(BaseModel):
     url: str
 
 
+Line = Annotated[str, Field(max_length=10_000)]
+
+
+class RecipeTextCreate(BaseModel):
+    """Schema for saving a pasted recipe. The route says in plain words which part is missing"""
+    title: Line = ""
+    description: Optional[Line] = None
+    ingredients: List[Line] = Field([], max_length=500)
+    instructions: List[Line] = Field([], max_length=500)
+    servings: Optional[int] = Field(None, ge=1, le=1000)
+
+
 class RecipeResponse(BaseModel):
     """Schema for recipe response"""
     id: int
@@ -41,6 +53,11 @@ class RecipeList(BaseModel):
 class ErrorResponse(BaseModel):
     """Schema for error responses"""
     detail: str
+
+
+class ExistingRecipeResponse(ErrorResponse):
+    """Schema for refusing a link that is already saved"""
+    recipe_id: int
 
 
 class CompiledRecipeSave(BaseModel):
