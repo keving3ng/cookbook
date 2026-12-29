@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 
 import { cookDevice } from '../../static/js/cook-device.js';
+import { logOutbox } from '../../static/js/cook-log.js';
 import { cookPage } from '../../static/js/cook-page.js';
 import { sessionStore } from '../../static/js/cook-session.js';
 import { clockText, countdownText, viewReady } from '../../static/js/cook-view.js';
@@ -46,7 +47,10 @@ const device = () => Object.fromEntries(
 /** Open the page, as after a reload. */
 async function open(getStorage = storage) {
     const page = cookPage(7, {
-        store: sessionStore(7, getStorage), device: device(), clock: () => now,
+        store: sessionStore(7, getStorage),
+        outbox: logOutbox(getStorage),
+        device: device(),
+        clock: () => now,
     });
     await page.init();
     return page;
@@ -123,7 +127,10 @@ test('the pasta can be cooked to the end by tapping, with no network after loadi
     page.undo();
     assert.equal(page.screen, 'cooking');
     assert.deepEqual(shownNow(page), ['toss']);
-    assert.equal(fetch.mock.callCount(), 1);
+    // Only the recipe at the start and the timings at the end.
+    assert.deepEqual(fetch.mock.calls.map(({ arguments: [url] }) => url), [
+        '/api/recipes/7/compiled?status=ready', '/api/recipes/7/cook-logs',
+    ]);
 });
 
 test('reloading offers Resume, and a timer that ended meanwhile shows as finished', async () => {

@@ -9,6 +9,7 @@ from fastapi.responses import HTMLResponse
 
 from app import config
 from app.api.compiled_recipes import router as compiled_recipes_router
+from app.api.cook_logs import router as cook_logs_router
 from app.api.recipes import router as recipes_router
 from app.compiler.models import Unit
 from app.database import init_db
@@ -33,6 +34,7 @@ templates = Jinja2Templates(directory="templates")
 # Include API routers
 app.include_router(recipes_router)
 app.include_router(compiled_recipes_router)
+app.include_router(cook_logs_router)
 
 
 @app.on_event("startup")

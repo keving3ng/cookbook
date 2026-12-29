@@ -193,16 +193,34 @@
 
     <!-- Finished -->
     <template x-if="screen === 'finished'">
-        <section class="cook-card">
-            <h1 tabindex="-1" data-focus>Finished: <span x-text="finished.title"></span></h1>
-            <p class="cook-total" x-text="finished.total"></p>
-            <p x-text="finished.difference"></p>
-            <p>Expected: <span x-text="finished.expected"></span></p>
-            <div class="cook-buttons">
-                <a class="btn" href="/recipes/{{ recipe_id }}">Back to the recipe</a>
-                <button type="button" :aria-label="finished.undo" @click="undo()">Undo</button>
+        <div>
+            <section class="cook-card">
+                <h1 tabindex="-1" data-focus>Finished: <span x-text="finished.title"></span></h1>
+                <p class="cook-total" x-text="finished.total"></p>
+                <p x-text="finished.difference"></p>
+                <p>Expected: <span x-text="finished.expected"></span></p>
+                <div class="cook-buttons">
+                    <a class="btn" href="/recipes/{{ recipe_id }}">Back to the recipe</a>
+                    <button type="button" :aria-label="finished.undo" @click="undo()">Undo</button>
+                </div>
+            </section>
+            <!-- Below the buttons, because it appears later and must not move them -->
+            <div role="status">
+                <p x-show="timingNote" class="notice" x-text="timingNote"></p>
             </div>
-        </section>
+            <template x-for="suggestion in suggestions" :key="suggestion.id">
+                <section class="cook-card">
+                    <h2>Change the time? <span x-text="suggestion.name"></span></h2>
+                    <p role="status" x-text="suggestion.answer || suggestion.text"></p>
+                    <div class="cook-buttons" x-show="!suggestion.answer">
+                        <button type="button" :disabled="saving" :aria-label="`Change to ${suggestion.time}: ${suggestion.name}`"
+                            @click="acceptTime(suggestion)">Change to <span x-text="suggestion.time"></span></button>
+                        <button type="button" :disabled="saving" :aria-label="`Ignore: ${suggestion.name}`"
+                            @click="ignoreTime(suggestion)">Ignore</button>
+                    </div>
+                </section>
+            </template>
+        </div>
     </template>
 </div>
 {% endblock %}

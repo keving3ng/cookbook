@@ -1,7 +1,7 @@
 """Pydantic schemas for API validation"""
 from typing import Annotated, Any, Dict, List, Literal, Optional
 from datetime import datetime
-from pydantic import BaseModel, BeforeValidator, Field
+from pydantic import AwareDatetime, BaseModel, BeforeValidator, Field
 
 # The images and tags columns may be null. Clients always get a list.
 NullableList = Annotated[List[str], BeforeValidator(lambda value: [] if value is None else value)]
@@ -97,3 +97,35 @@ class CompiledRecipeResponse(BaseModel):
 class InvalidRecipeResponse(ErrorResponse):
     """Schema for refusing to mark a recipe with errors as ready"""
     problems: List[ProblemResponse]
+
+
+# Far more than any cook needs, and still a number that SQLite can store.
+Seconds = Annotated[int, Field(ge=0, le=10**12)]
+
+
+class StepTiming(BaseModel):
+    """Schema for how long one step took"""
+    step_id: str
+    expected_seconds: Seconds
+    actual_seconds: Seconds
+
+
+class CookLogSave(BaseModel):
+    """Schema for the timings of one finished cook. Steps with nothing to learn are left out"""
+    revision: int = Field(ge=1, le=10**12)
+    servings: int = Field(ge=1, le=10**12)
+    started_at: AwareDatetime
+    steps: List[StepTiming] = Field(max_length=1000)
+
+
+class SavedStepTiming(StepTiming):
+    """Schema for a saved step timing, with the servings that were cooked"""
+    servings: int
+
+    class Config:
+        from_attributes = True
+
+
+class CookTimings(BaseModel):
+    """Schema for the timings of every cook of a recipe, the latest cook first"""
+    timings: List[SavedStepTiming]

@@ -111,7 +111,8 @@ The server only opens public `http` and `https` addresses. Links that lead to a 
 - The screen shows the one thing to do now, the running timers, what comes next and when the food should be ready. It all updates after every tap, and Undo takes back the last one
 - When a timer ends it sounds and flashes until you answer Done or "2 more minutes"
 - The cook is saved in the browser after every tap. After a reload, choose Resume or Start over. It keeps the version of the recipe it started with
-- Once the page has loaded it needs no connection. Keeping the screen on only works over `https` or on `localhost`, because browsers do not allow it elsewhere
+- At the end the timings are saved. When the last three cooks at a similar size all took over 20% longer, or all over 20% less, than the recipe says, the Finished screen suggests a new time for that step. Accept it to save a new version of the recipe, or ignore it
+- Once the page has loaded it needs no connection. Timings that could not be sent are sent the next time you open the app. Keeping the screen on only works over `https` or on `localhost`, because browsers do not allow it elsewhere
 
 ### Correcting Recipes
 
@@ -141,6 +142,7 @@ Once the application is running, access the interactive API documentation at:
 - `PUT /api/recipes/{id}/compiled` - Save a compiled revision
 - `POST /api/recipes/{id}/compiled/check` - List the problems a draft would have, without saving it
 - `POST /api/recipes/{id}/draft` - Draft a compiled revision with an AI model (503 without an API key)
+- `POST /api/recipes/{id}/cook-logs` - Save the step timings of one finished cook. Sending the same cook again replaces them
 - `GET /health` - Health check endpoint
 
 ## Configuration
@@ -163,11 +165,13 @@ cookbook/
 ├── app/
 │   ├── api/
 │   │   ├── compiled_recipes.py  # Compiled recipe endpoints
+│   │   ├── cook_logs.py     # Saves how long the steps really took
 │   │   └── recipes.py       # Recipe API endpoints
 │   ├── compiler/            # Compiled recipe format and validator
 │   ├── fixtures/recipes/    # Example compiled recipes
 │   ├── models/
 │   │   ├── compiled_recipe.py   # Compiled recipe revisions
+│   │   ├── cook_log.py      # Step timings of finished cooks
 │   │   └── recipe.py        # Recipe database model
 │   ├── services/
 │   │   ├── anthropic_model.py   # Calls Claude
@@ -184,10 +188,11 @@ cookbook/
 │   ├── css/
 │   │   └── style.css        # Application styles
 │   ├── js/
-│   │   ├── engine/          # Scaling, formatting and step order, no DOM access
-│   │   ├── app.js           # JavaScript utilities
+│   │   ├── engine/          # Scaling, formatting, step order and learned times, no DOM access
+│   │   ├── app.js           # On every page: sends cook logs that are still waiting
 │   │   ├── ask.js           # Asks the server, with errors in plain words
 │   │   ├── cook-device.js   # Wake lock and timer sound, both optional
+│   │   ├── cook-log.js      # Sends finished cooks, and keeps them until that worked
 │   │   ├── cook-page.js     # Cook screen: shows the session and sends taps to it
 │   │   ├── cook-session.js  # A cook in progress: taps, undo, saving, no DOM access
 │   │   ├── cook-view.js     # What the cook screen shows, no DOM access

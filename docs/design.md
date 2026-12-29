@@ -160,7 +160,7 @@ Without an API key everything else still works, and the import page says that dr
 The `recipes` table stays as it is. A pasted recipe gets the url `manual:<uuid>`, and the page hides "View original" for it.
 
 - `compiled_recipes`: `id`, `recipe_id`, `revision`, `status` (`draft` or `ready`), `body` (JSON), `created_at`. Every save adds a revision; nothing is overwritten. Deleting a recipe deletes its revisions and cook logs.
-- `cook_logs`: `id`, `recipe_id`, `revision`, `step_id`, `servings`, `expected_seconds`, `actual_seconds`, `created_at`.
+- `cook_logs`: `id`, `recipe_id`, `revision`, `step_id`, `servings`, `expected_seconds`, `actual_seconds`, `started_at`, `created_at`. `started_at` is when the cook began. With the recipe it identifies the cook, so sending a cook again replaces its rows instead of adding more.
 
 | Route | Does |
 | --- | --- |
@@ -169,11 +169,18 @@ The `recipes` table stays as it is. A pasted recipe gets the url `manual:<uuid>`
 | `POST /api/recipes/{id}/compiled/check` | The problems a draft would have, without saving it. Body: `body`. The correction screen uses it after each change |
 | `POST /api/recipes/{id}/draft` | Makes an AI draft and saves it. 503 when drafting is off |
 | `POST /api/recipes/text` | Saves a pasted recipe |
-| `POST /api/recipes/{id}/cook-logs` | Saves the timings of one finished cook |
+| `POST /api/recipes/{id}/cook-logs` | Saves the timings of one finished cook. Answers with the timings of every cook of the recipe, latest first, from which the browser works out suggestions |
 
 ## 9. Learning from real cooks
 
 After a cook, compare actual with expected time for each step. When the last three cooks of a step at a similar size (servings within 25%) all differ from the estimate by more than 20% in the same direction, suggest the median. The cook accepts or ignores it; nothing changes by itself. Accepting saves a new revision.
+
+- A step whose end was confirmed more than 30 minutes after its timer ended is left out of the log: it was forgotten, not cooking.
+- Times are compared at the servings that were cooked, and the suggestion is converted back to the time as the recipe writes it.
+- A cook must differ from the estimate it was cooked with and from the newest one, so a time that was corrected since is not suggested again.
+- The change is made to the newest revision and keeps its status. A draft with errors gets no suggestions.
+- An ignored suggestion can only come back after a new cook.
+- A log that cannot be sent stays in the browser and is sent the next time any page of the app opens.
 
 ## 10. How we know it works
 

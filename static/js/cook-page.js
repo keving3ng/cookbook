@@ -2,24 +2,29 @@
  * The cook screen. Load this before Alpine, which starts as soon as it has loaded.
  *
  * It shows the session and sends taps to it. Nothing here needs the server once the recipe
- * has loaded.
+ * has loaded: the timings of a finished cook are kept until they can be sent.
  */
 
 import { ask } from './ask.js';
 import { cookDevice } from './cook-device.js';
 import { begin, isFinished, sessionStore, settle, tap, undoTap } from './cook-session.js';
-import { viewCooking, viewFinished, viewReady, viewSaved } from './cook-view.js';
+import { cookLog, logOutbox } from './cook-log.js';
+import { viewCooking, viewFinished, viewReady, viewSaved, viewSuggestions } from './cook-view.js';
+import { suggestTimes, withMinutes } from './engine/learn.js';
 
 /** A second tap this soon is a slip: the button under the thumb may belong to another step. */
 const SLIP_MS = 500;
 const RING_AGAIN_MS = 30_000;
 
 export function cookPage(recipeId, {
-    store = sessionStore(recipeId), device = cookDevice(), clock = Date.now,
+    store = sessionStore(recipeId), device = cookDevice(), clock = Date.now, outbox = logOutbox(),
 } = {}) {
     // Kept out of the page's reactive data: only the views below are shown.
     let session = null;
     let latest = null;
+    /** What suggestions are based on: the timings of all cooks, and the newest revision. */
+    let timings = [];
+    let newest = null;
     let ignoreTapsUntil = 0;
     let layout = '';
     const rung = new Set();
@@ -43,6 +48,10 @@ export function cookPage(recipeId, {
         unsaved: false,
         /** Read out by screen readers when a timer ends. */
         announcement: '',
+        /** Timing changes to accept or ignore, and what went wrong with them. */
+        suggestions: [],
+        timingNote: '',
+        saving: false,
 
         async init() {
             setInterval(() => this.tick(), 1000).unref?.();
@@ -74,13 +83,17 @@ export function cookPage(recipeId, {
                 `/api/recipes/${recipeId}/compiled?status=ready`,
             );
             if (status === 200) {
-                latest = { recipe: data.body, revision: data.revision };
+                this.useLatest(data);
                 this.edited = Boolean(session) && session.revision !== latest.revision;
-                this.choose(latest.recipe.servings, this.units);
                 return;
             }
             this.unready = status === 404;
             this.problem = this.unready ? 'This recipe is not ready to cook yet.' : message;
+        },
+
+        useLatest({ body, revision }) {
+            latest = { recipe: body, revision };
+            this.choose(this.ready ? this.servings : body.servings, this.units);
         },
 
         /** Change the servings and units together with everything that depends on them. */
@@ -123,7 +136,51 @@ export function cookPage(recipeId, {
         addTime(id) { this.act(() => tap(session, 'extend', id, clock())); },
 
         undo() {
+            const before = session;
             this.act(() => undoTap(session, clock()));
+            if (isFinished(before) && session !== before) outbox.drop(recipeId, before);
+        },
+
+        /** Save a new revision with the suggested time. */
+        async acceptTime(suggestion) {
+            if (this.saving || this.isSlip()) return;
+            const cook = session;
+            this.saving = true;
+            this.timingNote = '';
+            try {
+                const { status, data, message } = await ask(`/api/recipes/${recipeId}/compiled`, {
+                    base_revision: newest.revision,
+                    status: newest.status,
+                    body: withMinutes(newest.body, suggestion.id, suggestion.minutes),
+                }, 'PUT');
+                if (status === 200) {
+                    newest = data;
+                    suggestion.answer = data.status === 'ready'
+                        ? `Changed to ${suggestion.time}.`
+                        : `Changed to ${suggestion.time} in your draft. Mark the draft ready to cook with it.`;
+                    if (data.status === 'ready') this.useLatest(data);
+                    this.keepFocus();
+                } else if (status === 409) {
+                    await this.suggest(cook);
+                    this.timingNote ||= 'The recipe was changed somewhere else, so its times were checked again.';
+                } else {
+                    this.timingNote = `The time was not changed. ${message}`;
+                }
+            } catch (error) {
+                console.error('Could not check the times again:', error);
+                this.timingNote = 'Could not work out timing changes from this cook.';
+            } finally {
+                this.saving = false;
+            }
+        },
+
+        /** Remembered with this cook, so only a new cook can bring the suggestion back. */
+        ignoreTime({ id }) {
+            if (this.saving || this.isSlip()) return;
+            session = { ...session, ignored: [...session.ignored ?? [], id] };
+            this.save();
+            this.suggestions = this.suggestions.filter((suggestion) => suggestion.id !== id);
+            this.keepFocus();
         },
 
         // --- Behind the taps
@@ -186,9 +243,11 @@ export function cookPage(recipeId, {
 
         show() {
             if (isFinished(session)) {
-                if (this.screen !== 'finished') device.letSleep();
                 this.finished = viewFinished(session);
+                if (this.screen === 'finished') return;
                 this.screen = 'finished';
+                device.letSleep();
+                this.sendTimings(session);
                 return;
             }
             const now = clock();
@@ -197,6 +256,44 @@ export function cookPage(recipeId, {
             this.screen = 'cooking';
             this.noticeMoves(now);
             this.callOut(now);
+        },
+
+        /** Also done when a finished cook is opened again: the server saves each cook once. */
+        async sendTimings(cook) {
+            this.suggestions = [];
+            this.timingNote = '';
+            try {
+                const { sent, kept, data } = await outbox.send(recipeId, cook);
+                if (session !== cook) return;
+                if (sent) {
+                    timings = data.timings;
+                    await this.suggest(cook);
+                } else {
+                    this.timingNote = kept
+                        ? 'The timings of this cook could not be sent. They are kept in this browser and sent the next time you open the app.'
+                        : 'The timings of this cook could not be saved.';
+                }
+            } catch (error) {
+                console.error('Could not learn from this cook:', error);
+                if (session === cook) this.timingNote = 'Could not work out timing changes from this cook.';
+            }
+        },
+
+        /** Compare with the newest revision, because accepting a change builds on that one. */
+        async suggest(cook) {
+            const { status, data } = await ask(`/api/recipes/${recipeId}/compiled`);
+            if (session !== cook) return;
+            this.suggestions = [];
+            if (status !== 200) {
+                this.timingNote = 'The timings are saved, but the recipe could not be loaded to compare them.';
+                return;
+            }
+            newest = data;
+            // The times of an unfinished draft with errors may not even be numbers.
+            if (data.problems.some(({ level }) => level === 'error')) return;
+            const changes = suggestTimes(data.body, cookLog(cook), timings)
+                .filter(({ id }) => !cook.ignored?.includes(id));
+            this.suggestions = viewSuggestions(data.body, changes);
         },
 
         /** Something new above a button pushes it down, just as a thumb may be on its way. */

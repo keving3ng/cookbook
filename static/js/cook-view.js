@@ -175,3 +175,26 @@ export function viewFinished(session) {
         undo: undoText(session, (id) => recipe.steps.find((step) => step.id === id).makes),
     };
 }
+
+const TIME_IS_FOR = {
+    fixed: () => '',
+    linear: ({ servings }) => ` for ${servings} ${servings === 1 ? 'serving' : 'servings'}`,
+    batches: () => ' for each batch',
+};
+
+/** Timing changes from `suggestTimes`, in words. `answer` is filled in once one is accepted. */
+export function viewSuggestions(recipe, changes) {
+    return changes.map(({ id, minutes }) => {
+        const { makes, time } = recipe.steps.find((step) => step.id === id);
+        const longer = minutes > time.minutes ? 'longer' : 'less time';
+        return {
+            id,
+            minutes,
+            name: capital(makes),
+            time: durationText(minutes),
+            text: `The last three cooks took ${longer} than the recipe says. `
+                + `Change ${durationText(time.minutes)} to ${durationText(minutes)}${TIME_IS_FOR[time.scale](recipe)}?`,
+            answer: '',
+        };
+    });
+}

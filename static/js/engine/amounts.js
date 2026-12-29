@@ -299,6 +299,19 @@ export function scaleMinutes(recipe, step, servings) {
     throw new Error(`Unknown time scale "${scale}"`);
 }
 
+/**
+ * The opposite of `scaleMinutes`: what a step that took this long for these servings would
+ * take as the recipe writes it, which is for its own servings or for one batch.
+ */
+export function unscaleSeconds(recipe, step, servings, seconds) {
+    const { scale, servings_per_batch: perBatch } = step.time;
+    checkServings(servings);
+    if (scale === 'fixed') return seconds;
+    if (scale === 'linear') return (seconds * checkServings(recipe.servings)) / servings;
+    if (scale === 'batches') return seconds / Math.ceil(servings / checkServings(perBatch));
+    throw new Error(`Unknown time scale "${scale}"`);
+}
+
 /** True above twice the recipe's servings, when the cook should be warned about pan size. */
 export function pansMayBeTooSmall(recipe, servings) {
     return checkServings(servings) > 2 * checkServings(recipe.servings);
