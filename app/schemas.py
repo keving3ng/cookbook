@@ -60,6 +60,10 @@ class ExistingRecipeResponse(ErrorResponse):
     recipe_id: int
 
 
+class DraftRequest(BaseModel):
+    new_draft: bool = False
+
+
 class CompiledRecipeSave(BaseModel):
     """Schema for saving a revision of a compiled recipe"""
     base_revision: int = Field(ge=0, strict=True)

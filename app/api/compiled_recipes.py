@@ -13,6 +13,7 @@ from app.schemas import (
     CompiledRecipeCheck,
     CompiledRecipeResponse,
     CompiledRecipeSave,
+    DraftRequest,
     ErrorResponse,
     InvalidRecipeResponse,
     ProblemResponse,
@@ -167,12 +168,15 @@ def check_compiled_recipe(
 )
 def draft_compiled_recipe(
     recipe_id: int,
+    asked: Optional[DraftRequest] = None,
     db: Session = Depends(get_db),
     model: DraftModel = Depends(get_draft_model)
 ):
     """
     Draft a compiled recipe with an AI model and save it as a new revision
 
+    - When the newest revision is already a draft, that draft is returned with 200
+      and the model is not called, unless the body has new_draft true
     - Always saved as a draft, with any problems for the cook to fix
     - Sends only the title, servings, times, ingredients and instructions
     - Can take a few minutes
@@ -190,6 +194,8 @@ def draft_compiled_recipe(
     )
     newest = newest_revision(db, recipe_id)
     base_revision = newest.revision if newest else 0
+    if newest is not None and newest.status == "draft" and not (asked and asked.new_draft):
+        return _respond(db, newest)
     # Give the connection back: the model can take minutes.
     db.close()
 

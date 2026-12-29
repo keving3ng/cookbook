@@ -246,6 +246,35 @@ def test_a_draft_is_added_after_the_newest_revision(client, draft, recipe_id):
     assert revisions() == [(1, "ready", "Mine"), (2, "draft", "Sausage and tomato pasta")]
 
 
+def test_cookbook_20_a_second_plain_request_reuses_the_draft(client, draft, recipe_id):
+    first = draft(FakeModel(as_reply(fixture())))
+    unused = FakeModel()
+    again = draft(unused)
+    assert (again.status_code, again.json()) == (200, first.json())
+    assert unused.calls == []
+    fresh = FakeModel(as_reply(fixture()))
+    app.dependency_overrides[get_draft_model] = lambda: fresh
+    asked = client.post(f"/api/recipes/{recipe_id}/draft", json={"new_draft": True})
+    assert (asked.status_code, asked.json()["revision"], len(fresh.calls)) == (201, 2, 1)
+
+
+@pytest.mark.parametrize(
+    "headers", [{"Origin": "https://other.example"}, {"Origin": "null"}, {"Sec-Fetch-Site": "cross-site"}]
+)
+def test_cookbook_20_a_write_from_another_site_is_refused(client, recipe_id, headers):
+    model = FakeModel(as_reply(fixture()))
+    app.dependency_overrides[get_draft_model] = lambda: model
+    try:
+        refused = client.post(f"/api/recipes/{recipe_id}/draft", headers=headers)
+        assert (refused.status_code, model.calls, revisions()) == (403, [], [])
+        assert client.delete(f"/api/recipes/{recipe_id}", headers=headers).status_code == 403
+        assert client.get(f"/api/recipes/{recipe_id}", headers=headers).status_code == 200
+        own = client.post(f"/api/recipes/{recipe_id}/draft", headers={"Origin": "http://testserver"})
+        assert own.status_code == 201, own.text
+    finally:
+        app.dependency_overrides.clear()
+
+
 def test_a_save_made_while_drafting_wins(client, draft, recipe_id):
     def save_then_reply():
         client.put(

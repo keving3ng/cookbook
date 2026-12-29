@@ -130,6 +130,13 @@ test('a link is saved first and then drafted', async () => {
     assert.equal(globalThis.history.replaceState.mock.calls[0].arguments[2], '/import?recipe=7');
 });
 
+test('COOKBOOK-20: a draft the server already had is shown, not reported as missing', async () => {
+    answers['POST /api/recipes/7/draft'] = [200, DRAFT];
+    const page = withLink();
+    await page.addLink();
+    assert.deepEqual([page.stage, page.error, page.draft], ['drafted', '', DRAFT]);
+});
+
 test('pasted text is split, corrected, saved and drafted', async () => {
     const page = importPage(null);
     page.choose('text');

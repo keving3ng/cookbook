@@ -91,7 +91,7 @@ export function importPage(savedId) {
             this.error = '';
             const { status, data, message } = await ask(`/api/recipes/${this.recipe.id}/draft`, {});
             this.draftingOff = status === 503;
-            this.showDraft(status === 201 ? data : null, message);
+            this.showDraft(status === 201 || status === 200 ? data : null, message);
         },
 
         /** Show the draft if there is one. Returns false only when there surely is none. */

@@ -6,7 +6,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy.orm import Session
 
 from app import config
@@ -17,6 +17,7 @@ from app.compiler.models import Unit
 from app.database import get_db, init_db
 from app.config import PORT, HOST
 from app.models import Recipe
+from app.origin_guard import FOREIGN_WRITE, is_foreign_write
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -38,6 +39,13 @@ templates = Jinja2Templates(directory="templates")
 app.include_router(recipes_router)
 app.include_router(compiled_recipes_router)
 app.include_router(cook_logs_router)
+
+
+@app.middleware("http")
+async def refuse_foreign_writes(request: Request, call_next):
+    if is_foreign_write(request):
+        return JSONResponse(status_code=403, content={"detail": FOREIGN_WRITE})
+    return await call_next(request)
 
 
 @app.on_event("startup")
