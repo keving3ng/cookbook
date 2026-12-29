@@ -6,6 +6,9 @@ import tempfile
 # app.config reads this on import, so it must be set before the app is imported.
 _tmp = tempfile.TemporaryDirectory(prefix="cookbook-tests-")
 os.environ["DATABASE_PATH"] = os.path.join(_tmp.name, "recipes.db")
+# A key in the environment or in .env must never reach a test. Empty values win over .env.
+os.environ["ANTHROPIC_API_KEY"] = ""
+os.environ["COOKBOOK_MODEL"] = ""
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

@@ -18,3 +18,7 @@ data_dir.mkdir(parents=True, exist_ok=True)
 
 # Database URL for SQLAlchemy
 DATABASE_URL = f"sqlite:///{DATABASE_PATH}"
+
+# AI drafts. Without a key drafting is off and everything else works.
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "").strip()
+COOKBOOK_MODEL = os.getenv("COOKBOOK_MODEL", "").strip() or "claude-opus-5-6"

@@ -126,7 +126,7 @@ def test_recipe_deleted_during_a_save(client, add_recipe, save, body, monkeypatc
 
 
 def test_errors_block_ready_but_not_draft(client, add_recipe, save, body):
-    recipe_id = add_recipe()
+    recipe_id = add_recipe(ingredients=[item["name"] for item in body["ingredients"]])
     del body["steps"][0]["until"]  # a warning
     body["servings"] = 0  # an error
 

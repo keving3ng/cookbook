@@ -59,7 +59,7 @@ A JSON object. Unknown keys are errors.
 
 **Errors** (the recipe cannot become ready): a missing or badly typed field; a duplicate id; an unknown ingredient or step reference; a loop in `after`; an ingredient placeholder that is not in the step's `uses`, or the reverse; a `{@step}` that is not in `after`; an ingredient that no step uses; shares of one ingredient that do not add up to exactly 1. Use exact fractions, never floats.
 
-**Warnings** (shown, never blocking): a time marked `estimated`; more than one step that nothing follows; a hands-on step over 30 minutes; a passive step with no `until`.
+**Warnings** (shown, never blocking): a time marked `estimated`; more than one step that nothing follows; a hands-on step over 30 minutes; a passive step with no `until`; in a draft, an ingredient line of the original recipe that no ingredient seems to match.
 
 The validator returns every problem at once, each with `level`, `path` (such as `steps[3].uses[0].share`) and a plain-language `message`.
 

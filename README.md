@@ -8,7 +8,7 @@ A self-hosted web application for ingesting recipes from URLs and displaying the
 - **Smart Parsing**: Uses JSON-LD schema.org/Recipe with HTML scraping fallback
 - **Clean Interface**: Grid/card view with search functionality
 - **Recipe Details**: Full recipe view with servings adjustment
-- **Self-Hosted**: Single Docker container, no external dependencies
+- **Self-Hosted**: Single Docker container, no external services needed (AI drafts are optional)
 - **Persistent Storage**: SQLite database with volume mounting
 
 ## Quick Start
@@ -120,6 +120,7 @@ Once the application is running, access the interactive API documentation at:
 - `DELETE /api/recipes/{id}` - Delete recipe
 - `GET /api/recipes/{id}/compiled` - Get the newest compiled revision and its problems (`?status=ready` for the newest ready one)
 - `PUT /api/recipes/{id}/compiled` - Save a compiled revision
+- `POST /api/recipes/{id}/draft` - Draft a compiled revision with an AI model (503 without an API key)
 - `GET /health` - Health check endpoint
 
 ## Configuration
@@ -130,6 +131,10 @@ Environment variables (optional):
 |----------|---------|-------------|
 | `PORT` | 3000 | Server port |
 | `DATABASE_PATH` | /data/recipes.db | SQLite database path |
+| `ANTHROPIC_API_KEY` | none | Key for AI drafts. Without it drafting is off and everything else works |
+| `COOKBOOK_MODEL` | claude-opus-5-6 | Claude model that writes drafts |
+
+Drafting sends the recipe's title, servings, times, ingredients and instructions to Anthropic, and nothing else. The default model needs an account that allows 30-day data retention. With Docker Compose, put the key in a `.env` file next to `docker-compose.yml`.
 
 ## Project Structure
 
@@ -145,7 +150,9 @@ cookbook/
 │   │   ├── compiled_recipe.py   # Compiled recipe revisions
 │   │   └── recipe.py        # Recipe database model
 │   ├── services/
+│   │   ├── anthropic_model.py   # Calls Claude
 │   │   ├── compiled_recipes.py  # Saves and finds revisions
+│   │   ├── drafting.py      # Drafts a compiled recipe with an AI model
 │   │   └── scraper.py       # Recipe scraping service
 │   ├── config.py            # Application configuration
 │   ├── database.py          # Database connection
@@ -199,7 +206,7 @@ scripts/test.sh
 
 This runs the Python tests (`tests/`) and the JavaScript tests (`tests/js/`), and fails if either fails. You need [uv](https://docs.astral.sh/uv/) and Node.js 22 or newer. uv fetches Python 3.11 and the pinned requirements itself, so there is nothing to install first.
 
-The tests use a temporary database and never reach a live site.
+The tests use a temporary database and never reach a live site or a live AI model.
 
 ### Database Migrations
 

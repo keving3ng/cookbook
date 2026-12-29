@@ -1,5 +1,6 @@
 # Web Framework
-fastapi==0.104.1
+# 0.108 is the first version that accepts the anyio that anthropic needs
+fastapi==0.108.0
 uvicorn[standard]==0.24.0
 python-multipart==0.0.6
 
@@ -9,6 +10,9 @@ alembic==1.12.1
 
 # Recipe Scraping
 recipe-scrapers==14.51.0
+
+# AI drafts
+anthropic==2.25.0
 
 # Templating
 jinja2==3.1.2

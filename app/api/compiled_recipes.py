@@ -5,9 +5,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
-from app.compiler import InvalidRecipe, validate
+from app import config
+from app.compiler import InvalidRecipe, missing_ingredients, validate
 from app.database import get_db
-from app.models import CompiledRecipe
+from app.models import CompiledRecipe, Recipe
 from app.schemas import (
     CompiledRecipeResponse,
     CompiledRecipeSave,
@@ -15,31 +16,56 @@ from app.schemas import (
     InvalidRecipeResponse,
     ProblemResponse,
 )
+from app.services.anthropic_model import AnthropicDraftModel
 from app.services.compiled_recipes import (
     RecipeNotFound,
     StaleRevision,
     add_revision,
     newest_revision,
 )
+from app.services.drafting import (
+    DraftFailed,
+    DraftModel,
+    DraftTimedOut,
+    Original,
+    draft_recipe,
+)
 
 router = APIRouter(prefix="/api/recipes", tags=["compiled recipes"])
 
 
-def _respond(saved: CompiledRecipe) -> JSONResponse:
+def get_draft_model() -> DraftModel:
+    """Dependency to get the AI model. Tests replace it with a fake"""
+    if not config.ANTHROPIC_API_KEY:
+        raise HTTPException(
+            status_code=503,
+            detail="Drafting is off because no API key is set. Everything else still works.",
+        )
+    return AnthropicDraftModel(config.ANTHROPIC_API_KEY, config.COOKBOOK_MODEL)
+
+
+def _respond(db: Session, saved: CompiledRecipe, status_code: int = 200) -> JSONResponse:
     """
     Build the response for a revision, with its current problems
 
+    A draft is also compared with the original ingredients. Marking it ready accepts
+    what the cook left out.
+
     Raises ValueError for a body that cannot be sent as JSON, such as one holding NaN.
     """
+    problems = validate(saved.body)
+    if saved.status == "draft":
+        original = db.query(Recipe.ingredients).filter(Recipe.id == saved.recipe_id).scalar()
+        problems += missing_ingredients(saved.body, original or [])
     response = CompiledRecipeResponse(
         recipe_id=saved.recipe_id,
         revision=saved.revision,
         status=saved.status,
         body=saved.body,
         created_at=saved.created_at,
-        problems=[ProblemResponse(**vars(problem)) for problem in validate(saved.body)],
+        problems=[ProblemResponse(**vars(problem)) for problem in problems],
     )
-    return JSONResponse(response.model_dump(mode="json"))
+    return JSONResponse(response.model_dump(mode="json"), status_code=status_code)
 
 
 # These are plain functions, not async, so a large recipe does not hold up other requests.
@@ -59,7 +85,7 @@ def get_compiled_recipe(
     saved = newest_revision(db, recipe_id, status)
     if saved is None:
         raise HTTPException(status_code=404, detail="Compiled recipe not found")
-    return _respond(saved)
+    return _respond(db, saved)
 
 
 @router.put(
@@ -85,7 +111,7 @@ def save_compiled_recipe(
     try:
         saved = add_revision(db, recipe_id, save.base_revision, save.status, save.body)
         # Built before the commit, so nothing is stored that could not be read back.
-        response = _respond(saved)
+        response = _respond(db, saved)
     except RecipeNotFound:
         raise HTTPException(status_code=404, detail="Recipe not found")
     except StaleRevision:
@@ -102,5 +128,59 @@ def save_compiled_recipe(
         raise HTTPException(
             status_code=422, detail="This recipe holds text or numbers that cannot be stored."
         )
+    db.commit()
+    return response
+
+
+@router.post(
+    "/{recipe_id}/draft",
+    response_model=CompiledRecipeResponse,
+    status_code=201,
+    responses={status: {"model": ErrorResponse} for status in (404, 409, 502, 503, 504)},
+)
+def draft_compiled_recipe(
+    recipe_id: int,
+    db: Session = Depends(get_db),
+    model: DraftModel = Depends(get_draft_model)
+):
+    """
+    Draft a compiled recipe with an AI model and save it as a new revision
+
+    - Always saved as a draft, with any problems for the cook to fix
+    - Sends only the title, servings, times, ingredients and instructions
+    - Can take a few minutes
+    """
+    recipe = db.get(Recipe, recipe_id)
+    if recipe is None:
+        raise HTTPException(status_code=404, detail="Recipe not found")
+    original = Original(
+        title=recipe.title,
+        servings=recipe.servings,
+        prep_minutes=recipe.prep_time,
+        cook_minutes=recipe.cook_time,
+        ingredients=recipe.ingredients or [],
+        instructions=recipe.instructions or [],
+    )
+    newest = newest_revision(db, recipe_id)
+    base_revision = newest.revision if newest else 0
+    # Give the connection back: the model can take minutes.
+    db.close()
+
+    try:
+        body = draft_recipe(model, original)
+        saved = add_revision(db, recipe_id, base_revision, "draft", body)
+    except DraftTimedOut as error:
+        raise HTTPException(status_code=504, detail=str(error))
+    except DraftFailed as error:
+        raise HTTPException(status_code=502, detail=str(error))
+    except RecipeNotFound:
+        raise HTTPException(status_code=404, detail="Recipe not found")
+    except StaleRevision:
+        raise HTTPException(
+            status_code=409,
+            detail="This recipe was changed while the draft was being made, "
+            "so the draft was not saved. Reload it and try again.",
+        )
+    response = _respond(db, saved, status_code=201)
     db.commit()
     return response

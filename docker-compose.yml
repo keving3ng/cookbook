@@ -11,6 +11,9 @@ services:
     environment:
       - PORT=3000
       - DATABASE_PATH=/data/recipes.db
+      # Read from .env next to this file. Without a key, drafting is off.
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - COOKBOOK_MODEL=${COOKBOOK_MODEL:-}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:3000/health')"]
