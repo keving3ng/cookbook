@@ -140,7 +140,7 @@ cookbook/
 │   ├── css/
 │   │   └── style.css        # Application styles
 │   ├── js/
-│   │   ├── engine/          # Scaling and formatting, no DOM access
+│   │   ├── engine/          # Scaling, formatting and step order, no DOM access
 │   │   └── app.js           # JavaScript utilities
 │   └── vendor/              # Third-party scripts, with their licences
 ├── templates/
