@@ -1,0 +1,34 @@
+{# The timeline in `view.timeline`, from viewRecipe in static/js/recipe-view.js #}
+<p class="timeline-total">
+    <strong x-text="view.timeline.total"></strong> in total, with
+    <span x-text="view.timeline.handsOn"></span> hands-on
+</p>
+<p class="timeline-key" aria-hidden="true">
+    <span><i class="timeline-swatch hands-on"></i>Hands-on</span>
+    <span><i class="timeline-swatch background"></i>Background</span>
+</p>
+<div class="timeline" :style="{ '--gap': `${view.timeline.gap}%` }">
+    <!-- Safari drops the list role from lists without markers. -->
+    <ol role="list">
+        <template x-for="row in view.timeline.rows" :key="row.id">
+            <li class="timeline-row">
+                <span class="timeline-label">
+                    <span class="timeline-name" x-text="`Step ${row.number}: ${row.name}`"></span>
+                    <span class="timeline-when" x-text="row.when"></span>
+                </span>
+                <span class="timeline-track" aria-hidden="true">
+                    <span class="timeline-bar" :class="row.handsOn ? 'hands-on' : 'background'"
+                        :style="{ left: `${row.left}%`, width: `${row.width}%` }"></span>
+                </span>
+            </li>
+        </template>
+    </ol>
+    <div class="timeline-row timeline-axis" aria-hidden="true">
+        <span class="timeline-label">Minutes</span>
+        <span class="timeline-ticks">
+            <template x-for="tick in view.timeline.ticks" :key="tick.minutes">
+                <span :style="{ left: `${tick.left}%` }" x-text="tick.minutes"></span>
+            </template>
+        </span>
+    </div>
+</div>

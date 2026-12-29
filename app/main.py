@@ -1,5 +1,5 @@
 """Main FastAPI application"""
-from typing import Optional
+from typing import Optional, get_args
 
 from fastapi import FastAPI, Request
 from fastapi.openapi.docs import get_swagger_ui_html
@@ -10,6 +10,7 @@ from fastapi.responses import HTMLResponse
 from app import config
 from app.api.compiled_recipes import router as compiled_recipes_router
 from app.api.recipes import router as recipes_router
+from app.compiler.models import Unit
 from app.database import init_db
 from app.config import PORT, HOST
 
@@ -60,6 +61,14 @@ async def import_recipe(request: Request, recipe: Optional[int] = None):
 async def recipe_detail(request: Request, recipe_id: int):
     """Serve the recipe detail page"""
     return templates.TemplateResponse("recipe.html", {"request": request, "recipe_id": recipe_id})
+
+
+@app.get("/recipes/{recipe_id}/edit", response_class=HTMLResponse)
+async def edit_recipe(request: Request, recipe_id: int):
+    """Serve the page for correcting a compiled recipe"""
+    return templates.TemplateResponse(
+        "edit.html", {"request": request, "recipe_id": recipe_id, "units": get_args(Unit)}
+    )
 
 
 @app.get("/docs", response_class=HTMLResponse, include_in_schema=False)

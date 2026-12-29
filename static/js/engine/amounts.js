@@ -63,6 +63,22 @@ function readAmount(text) {
     return amount;
 }
 
+/**
+ * What is left of an ingredient after these shares, such as ["1/3", "1/2"]:
+ * `{ left, over }`, where `left` is the unused part and `over` is how much too much is used.
+ * Each is text such as "1/6", or null when there is none. Null if a share cannot be read.
+ */
+export function shareLeft(shares) {
+    const amounts = shares.map(parseAmount);
+    if (!amounts.every((amount) => amount?.n > 0n)) return null;
+    const { n, d } = amounts.reduce(add, whole(0));
+    const text = (part) => {
+        const size = fraction(part, d);
+        return size.d === 1n ? `${size.n}` : `${size.n}/${size.d}`;
+    };
+    return { left: n < d ? text(d - n) : null, over: n > d ? text(n - d) : null };
+}
+
 // --- Scaling
 
 function checkServings(servings) {

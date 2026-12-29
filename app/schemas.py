@@ -74,6 +74,16 @@ class ProblemResponse(BaseModel):
     message: str
 
 
+class CompiledRecipeCheck(BaseModel):
+    """Schema for checking a compiled recipe without saving it"""
+    body: Dict[str, Any]
+
+
+class ProblemsResponse(BaseModel):
+    """Schema for what the validator found, errors first"""
+    problems: List[ProblemResponse]
+
+
 class CompiledRecipeResponse(BaseModel):
     """Schema for a revision of a compiled recipe"""
     recipe_id: int

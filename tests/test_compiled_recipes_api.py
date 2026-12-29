@@ -154,6 +154,27 @@ def test_warnings_do_not_block_ready(add_recipe, save, body):
     assert [p["level"] for p in response.json()["problems"]] == ["warning"]
 
 
+def test_a_check_finds_what_a_draft_would_have_and_saves_nothing(client, add_recipe, save, body):
+    recipe_id = add_recipe(ingredients=["1 onion", "2 leeks"])
+    body["steps"][3]["uses"][0]["share"] = "1/2"
+    body["steps"][1]["time"]["source"] = "estimated"
+    checked = client.post(f"/api/recipes/{recipe_id}/compiled/check", json={"body": body})
+    assert checked.status_code == 200
+    assert rows() == []
+    problems = checked.json()["problems"]
+    assert [(p["level"], p["path"]) for p in problems] == [
+        ("error", "ingredients[4]"), ("warning", "steps[1].time.source"), ("warning", "ingredients"),
+    ]
+    assert save(recipe_id, 0, body).json()["problems"] == problems
+
+
+def test_a_check_for_a_missing_recipe_or_without_a_body(client, add_recipe):
+    assert client.post("/api/recipes/999/compiled/check", json={"body": {}}).status_code == 404
+    url = f"/api/recipes/{add_recipe()}/compiled/check"
+    assert client.post(url, json={"body": []}).status_code == 422
+    assert client.post(url, json={"body": {}}).json()["problems"]
+
+
 @pytest.mark.parametrize(
     "value",
     ["NaN", "1e999", r'"\ud800"', "[" * 400 + "]" * 400],

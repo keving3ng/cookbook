@@ -1,20 +1,22 @@
 """Compiled recipe API endpoints"""
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
 from app import config
-from app.compiler import InvalidRecipe, missing_ingredients, validate
+from app.compiler import InvalidRecipe, Problem, missing_ingredients, validate
 from app.database import get_db
 from app.models import CompiledRecipe, Recipe
 from app.schemas import (
+    CompiledRecipeCheck,
     CompiledRecipeResponse,
     CompiledRecipeSave,
     ErrorResponse,
     InvalidRecipeResponse,
     ProblemResponse,
+    ProblemsResponse,
 )
 from app.services.anthropic_model import AnthropicDraftModel
 from app.services.compiled_recipes import (
@@ -44,6 +46,12 @@ def get_draft_model() -> DraftModel:
     return AnthropicDraftModel(config.ANTHROPIC_API_KEY, config.COOKBOOK_MODEL)
 
 
+def _draft_problems(db: Session, recipe_id: int, body: Any) -> list[Problem]:
+    """The problems of a draft, which is also compared with the original ingredients"""
+    original = db.query(Recipe.ingredients).filter(Recipe.id == recipe_id).scalar()
+    return validate(body) + missing_ingredients(body, original or [])
+
+
 def _respond(db: Session, saved: CompiledRecipe, status_code: int = 200) -> JSONResponse:
     """
     Build the response for a revision, with its current problems
@@ -53,10 +61,10 @@ def _respond(db: Session, saved: CompiledRecipe, status_code: int = 200) -> JSON
 
     Raises ValueError for a body that cannot be sent as JSON, such as one holding NaN.
     """
-    problems = validate(saved.body)
     if saved.status == "draft":
-        original = db.query(Recipe.ingredients).filter(Recipe.id == saved.recipe_id).scalar()
-        problems += missing_ingredients(saved.body, original or [])
+        problems = _draft_problems(db, saved.recipe_id, saved.body)
+    else:
+        problems = validate(saved.body)
     response = CompiledRecipeResponse(
         recipe_id=saved.recipe_id,
         revision=saved.revision,
@@ -130,6 +138,25 @@ def save_compiled_recipe(
         )
     db.commit()
     return response
+
+
+@router.post(
+    "/{recipe_id}/compiled/check",
+    response_model=ProblemsResponse,
+    responses={404: {"model": ErrorResponse}},
+)
+def check_compiled_recipe(
+    recipe_id: int,
+    check: CompiledRecipeCheck,
+    db: Session = Depends(get_db)
+):
+    """
+    List the problems a draft would have, without saving anything
+    """
+    if db.query(Recipe.id).filter(Recipe.id == recipe_id).first() is None:
+        raise HTTPException(status_code=404, detail="Recipe not found")
+    problems = _draft_problems(db, recipe_id, check.body)
+    return ProblemsResponse(problems=[ProblemResponse(**vars(problem)) for problem in problems])
 
 
 @router.post(

@@ -1,0 +1,342 @@
+{% extends "base.html" %}
+
+{% block title %}Check the recipe{% endblock %}
+
+{% block scripts %}<script type="module" src="/static/js/edit-page.js"></script>{% endblock %}
+
+{# `id` is a JavaScript expression for the field's id, which problems from the server point to. #}
+{% macro problem(id) -%}
+<span class="edit-problem" :id="{{ id }} + '.problem'" x-show="problemAt({{ id }})" x-text="problemAt({{ id }})"></span>
+{%- endmacro %}
+
+{% macro marks(id) -%}
+:id="{{ id }}" :aria-invalid="problemAt({{ id }}) ? 'true' : 'false'" :aria-describedby="{{ id }} + '.problem'"
+{%- endmacro %}
+
+{# The same for a group of fields or a row, which cannot itself be invalid. #}
+{% macro spot(id) -%}
+:id="{{ id }}" tabindex="-1" :aria-describedby="{{ id }} + '.problem'"
+{%- endmacro %}
+
+{% macro text_field(id, label, model, hint='', numeric=false, wide=false) -%}
+<div class="edit-field{{ ' wide' if wide }}">
+    <label :for="{{ id }}">{{ label }}</label>
+    <input type="text" {{ marks(id) }} x-model="{{ model }}" autocomplete="off"{% if numeric %} inputmode="numeric"{% endif %}{% if hint %} placeholder="{{ hint }}"{% endif %}>
+    {{ problem(id) }}
+</div>
+{%- endmacro %}
+
+{% macro choice_field(id, label, model, choices) -%}
+<div class="edit-field">
+    <label :for="{{ id }}">{{ label }}</label>
+    <select {{ marks(id) }} x-model="{{ model }}">
+        <option value="" disabled>Choose one</option>
+        {% for value, name in choices %}<option value="{{ value }}">{{ name }}</option>{% endfor %}
+    </select>
+    {{ problem(id) }}
+</div>
+{%- endmacro %}
+
+{% block content %}
+<div x-data="editPage({{ recipe_id }})" x-effect="form && changed()" class="edit-page"
+    @beforeunload.window="warnBeforeLeaving($event)" @click.window="warnBeforeLink($event)" @pageshow.window="leaving = false">
+    <p x-show="loading" class="loading">Loading recipe...</p>
+
+    <template x-if="error">
+        <div class="error" role="alert">
+            <p x-text="error"></p>
+            <a href="/recipes/{{ recipe_id }}" class="btn">Back to the recipe</a>
+        </div>
+    </template>
+
+    <template x-if="form">
+        <div>
+            <div class="edit-card">
+                <h1 x-text="form.title.trim() || 'Untitled recipe'"></h1>
+                <p x-text="statusText"></p>
+                <template x-if="revision === 0">
+                    <p class="notice">There is no draft yet, so this form starts empty. You can also <a href="/import?recipe={{ recipe_id }}">have a draft made</a>.</p>
+                </template>
+                <template x-if="lost.length">
+                    <div class="notice">
+                        <p><strong>Some of the draft could not be shown here.</strong> Saving leaves it out, so compare with the original.</p>
+                        <ul><template x-for="(text, index) in lost" :key="index"><li x-text="text"></li></template></ul>
+                    </div>
+                </template>
+
+                <!-- Problems first -->
+                <h2 id="problems" tabindex="-1">To check</h2>
+                <p x-show="checkedText === null && !checkError">Checking the recipe...</p>
+                <p x-show="checkedText !== null && !groups.length">Nothing to fix.</p>
+                <template x-for="group in groups" :key="group.group">
+                    <div class="edit-problems" :class="`is-${group.group}`">
+                        <h3 x-text="`${group.title} (${group.problems.length})`"></h3>
+                        <ul role="list">
+                            <template x-for="(problem, index) in group.problems" :key="index">
+                                <li><button type="button" @click="goTo(problem.field)">
+                                    <strong x-text="problem.label"></strong>
+                                    <span x-text="problem.message"></span>
+                                </button></li>
+                            </template>
+                        </ul>
+                    </div>
+                </template>
+            </div>
+
+            <div class="edit-columns">
+                <aside class="edit-card edit-original" tabindex="0" aria-label="Original recipe">
+                    <details open>
+                        <summary>Original recipe</summary>
+                        <p x-show="original.servings">Serves <span x-text="original.servings"></span></p>
+                        <p x-show="original.prep_time">Prep time: <span x-text="original.prep_time"></span> minutes</p>
+                        <p x-show="original.cook_time">Cook time: <span x-text="original.cook_time"></span> minutes</p>
+                        <h3>Ingredients</h3>
+                        <ul>
+                            <template x-for="(line, index) in original.ingredients" :key="index"><li x-text="line"></li></template>
+                        </ul>
+                        <h3>Instructions</h3>
+                        <ol>
+                            <template x-for="(line, index) in original.instructions" :key="index"><li x-text="line"></li></template>
+                        </ol>
+                        <p x-show="original.description" class="edit-notes" x-text="original.description"></p>
+                        <template x-if="originalUrl">
+                            <p><a :href="originalUrl" target="_blank" rel="noopener">Open the original page</a></p>
+                        </template>
+                    </details>
+                </aside>
+
+                <div class="edit-draft">
+                    <section class="edit-card">
+                        <h2>Recipe</h2>
+                        <div class="edit-fields">
+                            {{ text_field("'title'", 'Title', 'form.title', wide=true) }}
+                            {{ text_field("'servings'", 'Servings', 'form.servings', numeric=true) }}
+                        </div>
+                    </section>
+
+                    <section class="edit-card">
+                        <h2 id="ingredients-title" tabindex="-1">Ingredients</h2>
+                        <template x-for="ingredient in form.ingredients" :key="ingredient.key">
+                            <div class="edit-item" role="group" :aria-label="ingredientName(ingredient.id)">
+                                <div class="edit-fields">
+                                    {{ text_field("ingredient.key + '.name'", 'Name', 'ingredient.name', wide=true) }}
+                                    {{ text_field("ingredient.key + '.amount'", 'Amount', 'ingredient.amount', hint='to taste') }}
+                                    <div class="edit-field">
+                                        <label :for="ingredient.key + '.unit'">Unit</label>
+                                        <select {{ marks("ingredient.key + '.unit'") }} x-model="ingredient.unit">
+                                            <option value="">none (a count)</option>
+                                            {% for unit in units %}<option value="{{ unit }}">{{ unit }}</option>{% endfor %}
+                                            <template x-if="ingredient.unit && !{{ units | list | tojson | forceescape }}.includes(ingredient.unit)">
+                                                <option :value="ingredient.unit" x-text="`${ingredient.unit} (unknown)`" selected></option>
+                                            </template>
+                                        </select>
+                                        {{ problem("ingredient.key + '.unit'") }}
+                                    </div>
+                                </div>
+
+                                <div class="edit-shares" role="group" {{ spot("ingredient.key + '.shares'") }} aria-label="Shares">
+                                    {{ problem("ingredient.key + '.shares'") }}
+                                    <ul role="list">
+                                        <template x-for="{ use, step } in sharesOf(ingredient)" :key="use.key">
+                                            <li>
+                                                <button type="button" class="edit-link" @click="goTo(step.key + '.do')" x-text="stepTitle(step.id)"></button>
+                                                <input type="text" class="edit-share" x-model="use.share" autocomplete="off" :aria-label="`Share used in ${stepTitle(step.id)}`">
+                                                <span class="edit-hint" x-text="shareAmount(step, ingredient.id)"></span>
+                                            </li>
+                                        </template>
+                                    </ul>
+                                    <p class="edit-left" :class="isAllUsed(ingredient) || 'uneven'" x-text="leftText(ingredient)"></p>
+                                    <select aria-label="Use this ingredient in a step" x-show="!isAllUsed(ingredient) && stepsWithout(ingredient).length"
+                                        @change="useIn(ingredient, $event.target.value); $event.target.value = ''">
+                                        <option value="">Use it in a step...</option>
+                                        <template x-for="step in stepsWithout(ingredient)" :key="step.key">
+                                            <option :value="step.id" x-text="stepTitle(step.id)"></option>
+                                        </template>
+                                    </select>
+                                </div>
+
+                                <details class="edit-more">
+                                    <summary>More</summary>
+                                    <div class="edit-fields">
+                                        {{ choice_field("ingredient.key + '.scale'", 'When servings change', 'ingredient.scale',
+                                            [('linear', 'Amount changes too'), ('whole', 'Changes in whole items, such as eggs'), ('fixed', 'Amount stays the same')]) }}
+                                        {{ text_field("ingredient.key + '.grams_per_ml'", 'Grams per ml, to show a weight', 'ingredient.density', hint='not set') }}
+                                    </div>
+                                    <button type="button" class="edit-remove" @click="removeIngredient(ingredient)">Remove ingredient</button>
+                                </details>
+                            </div>
+                        </template>
+                        <form class="edit-add" @submit.prevent="addIngredient">
+                            <label for="ingredients">New ingredient</label>
+                            <input id="ingredients" type="text" x-model="newIngredient" autocomplete="off" placeholder="Name">
+                            <button type="submit">Add ingredient</button>
+                        </form>
+                    </section>
+
+                    <section class="edit-card">
+                        <h2 id="steps" tabindex="-1">Steps</h2>
+                        <p class="edit-hint">In an instruction, a name in braces such as {onion} becomes that ingredient with its amount, and {@sauce} becomes what another step makes.</p>
+                        <template x-for="(step, index) in form.steps" :key="step.key">
+                            <div class="edit-item" :id="step.key" tabindex="-1" role="group" :aria-label="stepTitle(step.id)">
+                                <div class="edit-step-head">
+                                    <h3 x-text="stepTitle(step.id)"></h3>
+                                    <button type="button" class="edit-small" @click="moveStep(step, -1)" :disabled="index === 0" :aria-label="`Move ${stepTitle(step.id)} up`">&uarr;</button>
+                                    <button type="button" class="edit-small" @click="moveStep(step, 1)" :disabled="index === form.steps.length - 1" :aria-label="`Move ${stepTitle(step.id)} down`">&darr;</button>
+                                </div>
+
+                                <div class="edit-field">
+                                    <label :for="step.key + '.do'">Instruction</label>
+                                    <textarea rows="3" {{ marks("step.key + '.do'") }} x-model="step.do"></textarea>
+                                    {{ problem("step.key + '.do'") }}
+                                    <p class="edit-hint" x-show="readsAs(step)">Reads: <span x-text="readsAs(step)"></span></p>
+                                </div>
+                                <div class="edit-fields">
+                                    {{ text_field("step.key + '.makes'", 'What it makes', 'step.makes', wide=true) }}
+                                </div>
+
+                                <div class="edit-list" role="group" aria-label="Ingredients used" {{ spot("step.key + '.uses'") }}>
+                                    <h4>Ingredients used</h4>
+                                    {{ problem("step.key + '.uses'") }}
+                                    <ul role="list">
+                                        <template x-for="use in step.uses" :key="use.key">
+                                            <li {{ spot("use.key") }}>
+                                                <span class="edit-row-name" x-text="ingredientName(use.ingredient)"></span>
+                                                <label class="edit-share-label">Share
+                                                    <input type="text" class="edit-share" {{ marks("use.key + '.share'") }} x-model="use.share" autocomplete="off">
+                                                </label>
+                                                <span class="edit-hint" x-text="shareAmount(step, use.ingredient)"></span>
+                                                <button type="button" class="edit-small" @click="showInInstruction(step, use.ingredient)" x-show="!isShown(step, use.ingredient)">Show in instruction</button>
+                                                <button type="button" class="edit-small" @click="removeUse(step, use)" :aria-label="`Stop using ${ingredientName(use.ingredient)} here`">Remove</button>
+                                                {{ problem("use.key") }}
+                                                {{ problem("use.key + '.share'") }}
+                                            </li>
+                                        </template>
+                                    </ul>
+                                    <select aria-label="Add an ingredient to this step" x-show="unusedIngredients(step).length"
+                                        @change="addUse(step, $event.target.value); $event.target.value = ''">
+                                        <option value="">Add an ingredient...</option>
+                                        <template x-for="ingredient in unusedIngredients(step)" :key="ingredient.key">
+                                            <option :value="ingredient.id" x-text="ingredientName(ingredient.id)"></option>
+                                        </template>
+                                    </select>
+                                </div>
+
+                                <div class="edit-list" role="group" aria-label="Needs the results of" {{ spot("step.key + '.after'") }}>
+                                    <h4>Needs the results of</h4>
+                                    {{ problem("step.key + '.after'") }}
+                                    <ul role="list">
+                                        <template x-for="input in step.after" :key="input.key">
+                                            <li {{ spot("input.key") }}>
+                                                <span class="edit-row-name" x-text="stepTitle(input.id)"></span>
+                                                <button type="button" class="edit-small" @click="showInInstruction(step, '@' + input.id)" x-show="!isShown(step, '@' + input.id)">Show in instruction</button>
+                                                <button type="button" class="edit-small" @click="removeAfter(step, input)" :aria-label="`Stop needing ${stepTitle(input.id)}`">Remove</button>
+                                                {{ problem("input.key") }}
+                                            </li>
+                                        </template>
+                                    </ul>
+                                    <select aria-label="Add a step whose result this needs" x-show="otherSteps(step).length"
+                                        @change="addAfter(step, $event.target.value); $event.target.value = ''">
+                                        <option value="">Add a step...</option>
+                                        <template x-for="other in otherSteps(step)" :key="other.key">
+                                            <option :value="other.id" x-text="stepTitle(other.id)"></option>
+                                        </template>
+                                    </select>
+                                </div>
+
+                                <div class="edit-fields">
+                                    {{ choice_field("step.key + '.attention'", 'Attention', 'step.attention',
+                                        [('hands_on', 'Hands-on'), ('passive', 'In the background')]) }}
+                                    <div class="edit-field">
+                                        <label :for="step.key + '.time.minutes'" x-text="step.timeScale === 'batches' ? 'Minutes per batch' : 'Minutes'"></label>
+                                        <input type="text" inputmode="numeric" autocomplete="off" {{ marks("step.key + '.time.minutes'") }} :value="step.minutes" @input="setMinutes(step, $event.target.value)">
+                                        {{ problem("step.key + '.time.minutes'") }}
+                                        <label class="edit-check"><input type="checkbox" {{ marks("step.key + '.time.source'") }}
+                                            :checked="step.source === 'estimated'" @change="step.source = $event.target.checked ? 'estimated' : 'recipe'"> This time is a guess</label>
+                                        {{ problem("step.key + '.time.source'") }}
+                                    </div>
+                                    {{ choice_field("step.key + '.time.scale'", 'When servings change', 'step.timeScale',
+                                        [('fixed', 'Time stays the same'), ('linear', 'Time changes too'), ('batches', 'Done in batches')]) }}
+                                    <template x-if="step.timeScale === 'batches'">
+                                        {{ text_field("step.key + '.time.servings_per_batch'", 'Servings per batch', 'step.perBatch', numeric=true) }}
+                                    </template>
+                                    {{ text_field("step.key + '.until'", 'Done when', 'step.until', hint='such as thickened') }}
+                                    {{ text_field("step.key + '.holds_min'", 'Can wait, in minutes', 'step.holds', hint='as long as needed', numeric=true) }}
+                                </div>
+
+                                <div class="edit-list" role="group" aria-label="Equipment" {{ spot("step.key + '.needs'") }}>
+                                    <h4>Equipment</h4>
+                                    {{ problem("step.key + '.needs'") }}
+                                    <ul role="list">
+                                        <template x-for="need in step.needs" :key="need.key">
+                                            <li {{ spot("need.key") }}>
+                                                <span class="edit-row-name" x-text="equipmentName(need.name)"></span>
+                                                <button type="button" class="edit-small" @click="removeNeed(step, need)" :aria-label="`Remove ${equipmentName(need.name)}`">Remove</button>
+                                                {{ problem("need.key") }}
+                                            </li>
+                                        </template>
+                                    </ul>
+                                    <form class="edit-add-row" x-data="{ name: '' }" @submit.prevent="addNeed(step, name); name = ''">
+                                        <input type="text" x-model="name" list="equipment" autocomplete="off" aria-label="New equipment" placeholder="such as large pan">
+                                        <button type="submit" class="edit-small">Add</button>
+                                    </form>
+                                </div>
+                                <button type="button" class="edit-remove" @click="removeStep(step)">Remove step</button>
+                            </div>
+                        </template>
+                        <datalist id="equipment">
+                            <template x-for="name in equipment" :key="name"><option :value="name"></option></template>
+                        </datalist>
+                        <form class="edit-add" @submit.prevent="addStep">
+                            <label for="new-step">New step</label>
+                            <input id="new-step" type="text" x-model="newStep" autocomplete="off" placeholder="What it makes, such as sauce">
+                            <button type="submit">Add step</button>
+                        </form>
+                    </section>
+
+                    <section class="edit-card edit-timeline">
+                        <h2 id="timeline" tabindex="-1">Timeline</h2>
+                        <template x-if="view"><div>{% include "_timeline.html" %}</div></template>
+                        <p x-show="!view" x-text="errors ? 'The timeline appears once the errors are fixed.' : 'The timeline cannot be shown yet.'"></p>
+                    </section>
+                </div>
+            </div>
+
+            <div class="edit-bar">
+                <div role="alert">
+                    <template x-if="newer">
+                        <div class="edit-newer">
+                            <p><strong>Someone else saved a newer version while you were editing.</strong> Your changes are still here, but they are not saved.</p>
+                            <div class="edit-buttons">
+                                <button type="button" class="btn" @click="saveOverNewer" :disabled="Boolean(saving) || (newerStatus === 'ready' && errors > 0)">Save mine as the newest</button>
+                                <a class="btn" href="/recipes/{{ recipe_id }}/edit" target="_blank">See theirs in a new tab</a>
+                                <button type="button" class="btn" @click="takeNewer" :disabled="Boolean(saving)">Drop mine and open theirs</button>
+                            </div>
+                        </div>
+                    </template>
+                    <p class="edit-problem" x-show="saveError" x-text="saveError"></p>
+                </div>
+                <div class="edit-bar-row">
+                    <div class="edit-bar-text">
+                        <p role="status">
+                            <span x-show="saving">Saving...</span>
+                            <span x-show="!saving && dirty">Changes not saved.</span>
+                            <span x-show="!saving && !dirty && justSaved === 'draft'">Draft saved.</span>
+                            <span x-show="!saving && !dirty && justSaved === 'ready'">Saved. <a href="/recipes/{{ recipe_id }}">Open the recipe</a></span>
+                            <span x-show="view">Takes <strong x-text="view?.timeline.total"></strong>.</span>
+                        </p>
+                        <p id="not-ready">
+                            <span x-text="notReady"></span>
+                            <button type="button" class="edit-link" x-show="checkError" @click="check">Check again</button>
+                            <button type="button" class="edit-link" x-show="!checkError && problems.length" @click="goTo('problems')">See what to check</button>
+                        </p>
+                    </div>
+                    <div class="edit-buttons">
+                        <button type="button" class="btn" @click="save('draft')" :disabled="Boolean(saving) || !dirty">Save draft</button>
+                        <button type="button" class="btn btn-cook" @click="save('ready')" :disabled="Boolean(saving || notReady)" aria-describedby="not-ready">Mark ready</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </template>
+</div>
+{% endblock %}

@@ -166,6 +166,7 @@ The `recipes` table stays as it is. A pasted recipe gets the url `manual:<uuid>`
 | --- | --- |
 | `GET /api/recipes/{id}/compiled` | Newest revision with its problems; `?status=ready` for the newest ready one. 404 if none |
 | `PUT /api/recipes/{id}/compiled` | Saves a revision. Body: `base_revision` (0 for the first), `status`, `body`. 409 if `base_revision` is not the newest; 422 with the problems if `ready` has errors |
+| `POST /api/recipes/{id}/compiled/check` | The problems a draft would have, without saving it. Body: `body`. The correction screen uses it after each change |
 | `POST /api/recipes/{id}/draft` | Makes an AI draft and saves it. 503 when drafting is off |
 | `POST /api/recipes/text` | Saves a pasted recipe |
 | `POST /api/recipes/{id}/cook-logs` | Saves the timings of one finished cook |

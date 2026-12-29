@@ -240,6 +240,351 @@ main {
     margin: -1rem 0 2rem;
 }
 
+/* Correction Page */
+.edit-page {
+    overflow-wrap: anywhere;
+}
+
+.edit-page h1, .edit-page h2, .edit-page h3, .edit-page h4 {
+    color: #2c3e50;
+}
+
+.edit-page h1, .edit-page h2, .edit-page p {
+    margin-bottom: 0.75rem;
+}
+
+.edit-card {
+    background-color: #fff;
+    padding: 1.5rem;
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    margin-bottom: 1.5rem;
+}
+
+.edit-page .notice {
+    margin-bottom: 1rem;
+}
+
+.edit-page .notice ul, .edit-original ul, .edit-original ol {
+    margin: 0 0 1rem 1.25rem;
+}
+
+.edit-problems ul, .edit-item ul {
+    list-style: none;
+}
+
+.edit-problems h3 {
+    margin: 0.75rem 0 0.5rem;
+    font-size: 1rem;
+}
+
+.edit-problems button {
+    width: 100%;
+    min-height: 44px;
+    margin-bottom: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+    font: inherit;
+    color: #333;
+    background-color: #fff8e6;
+    border-left: 4px solid #b8500c;
+}
+
+.edit-problems button:hover {
+    background-color: #fdeecb;
+}
+
+.edit-problems.is-error button {
+    background-color: #fdeeee;
+    border-left-color: #a93226;
+}
+
+.edit-problems.is-error button:hover {
+    background-color: #fadcdc;
+}
+
+.edit-problems strong, .edit-problems span {
+    display: block;
+}
+
+.edit-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: 0 1.5rem;
+    align-items: start;
+}
+
+.edit-original {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 9rem);
+    overflow-y: auto;
+}
+
+.edit-original summary {
+    min-height: 44px;
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: #2c3e50;
+    cursor: pointer;
+}
+
+.edit-original li {
+    margin-bottom: 0.4rem;
+}
+
+.edit-notes {
+    white-space: pre-line;
+    color: #555;
+}
+
+.edit-item {
+    padding: 1rem 0 1.25rem;
+    border-top: 2px solid #dfe3e6;
+    scroll-margin: 1rem;
+}
+
+.edit-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem 1rem;
+    align-items: start;
+    margin-bottom: 0.75rem;
+}
+
+.edit-fields .wide {
+    grid-column: 1 / -1;
+}
+
+.edit-page label {
+    display: block;
+    font-weight: bold;
+    font-size: 0.9rem;
+}
+
+.edit-page input[type="text"], .edit-page select, .edit-page textarea {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.5rem;
+    border: 2px solid #8a9599;
+    border-radius: 4px;
+    background-color: #fff;
+    color: inherit;
+    font: inherit;
+}
+
+.edit-page textarea {
+    display: block;
+    resize: vertical;
+}
+
+.edit-page [aria-invalid="true"]:is(input, select, textarea) {
+    border-color: #a93226;
+}
+
+.edit-page :is(input, select, textarea, button, a, summary, [tabindex]):focus-visible,
+.edit-page [tabindex="-1"]:focus {
+    outline: 3px solid #1f5f94;
+    outline-offset: 2px;
+}
+
+.edit-problem {
+    display: block;
+    font-size: 0.9rem;
+    color: #a93226;
+}
+
+.edit-hint {
+    font-size: 0.9rem;
+    color: #5f6b6d;
+}
+
+.edit-page .edit-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    font-weight: normal;
+}
+
+.edit-check input {
+    width: 1.3rem;
+    height: 1.3rem;
+    flex: none;
+}
+
+.edit-shares, .edit-list {
+    padding: 0.75rem;
+    margin-bottom: 0.75rem;
+    background-color: #f8f9fa;
+    border-radius: 6px;
+}
+
+.edit-shares li, .edit-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    margin-bottom: 0.5rem;
+}
+
+.edit-shares .edit-link, .edit-row-name {
+    flex: 1 1 8rem;
+}
+
+.edit-list .edit-problem {
+    flex-basis: 100%;
+}
+
+.edit-page .edit-share-label {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.edit-page input[type="text"].edit-share {
+    width: 5rem;
+}
+
+.edit-page .edit-left {
+    margin-bottom: 0.5rem;
+}
+
+.edit-left.uneven {
+    font-weight: bold;
+    color: #a93226;
+}
+
+.edit-link {
+    min-height: 44px;
+    padding: 0;
+    font: inherit;
+    text-align: left;
+    text-decoration: underline;
+    color: #1f5f94;
+    background: none;
+}
+
+.edit-page button, .edit-page .btn {
+    overflow-wrap: normal;
+}
+
+.edit-page .edit-small {
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0.25rem 0.75rem;
+    font-size: 0.9rem;
+    color: #1f5f94;
+    background-color: #fff;
+    border: 1px solid #2a78b8;
+}
+
+.edit-page .edit-remove {
+    min-height: 44px;
+    padding: 0.25rem 0.75rem;
+    font-size: 0.9rem;
+    color: #a93226;
+    background-color: #fff;
+    border: 1px solid #a93226;
+}
+
+.edit-more summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: #1f5f94;
+    cursor: pointer;
+}
+
+.edit-more summary::before {
+    content: "+";
+    width: 1.25rem;
+    font-weight: bold;
+}
+
+.edit-more[open] summary::before {
+    content: "\2212";
+}
+
+.edit-step-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.edit-step-head h3 {
+    flex: 1;
+}
+
+.edit-add {
+    padding-top: 1rem;
+    border-top: 2px solid #dfe3e6;
+}
+
+.edit-add button {
+    margin-top: 0.75rem;
+}
+
+.edit-page .edit-add button, .edit-page .btn:not(.btn-cook) {
+    background-color: #2a78b8;
+}
+
+.edit-page .edit-add button:hover, .edit-page .btn:not(.btn-cook):hover:not(:disabled) {
+    background-color: #1f5f94;
+}
+
+.edit-add-row {
+    display: flex;
+    gap: 0.5rem;
+}
+
+/* The column is too narrow for names beside the bars. */
+.edit-timeline .timeline-row {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.edit-timeline .timeline-label {
+    padding-bottom: 0;
+}
+
+.edit-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding: 0.75rem 1.5rem;
+    background-color: #fff;
+    border-top: 2px solid #b8500c;
+    box-shadow: 0 -2px 6px rgba(0,0,0,0.15);
+}
+
+.edit-bar-row, .edit-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+}
+
+.edit-bar-text {
+    flex: 1 1 16rem;
+}
+
+.edit-bar-text p {
+    margin: 0;
+}
+
+.edit-bar .edit-link {
+    min-height: 0;
+}
+
+.edit-newer {
+    padding: 0.75rem 1rem;
+    margin-bottom: 0.75rem;
+    background-color: #fff8e6;
+    border-left: 4px solid #b8500c;
+}
+
 /* Buttons */
 button, .btn {
     padding: 0.75rem 1.5rem;
@@ -777,6 +1122,35 @@ footer {
 
     .import-page form button[type="submit"], .import-actions .btn {
         width: 100%;
+        text-align: center;
+    }
+
+    .edit-columns {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .edit-card {
+        padding: 1.25rem;
+    }
+
+    .edit-original {
+        position: static;
+        max-height: none;
+    }
+
+    .edit-bar {
+        padding: 0.5rem 1rem;
+        margin: 0 -1rem;
+        font-size: 0.9rem;
+    }
+
+    .edit-bar-row .edit-buttons {
+        flex: 1 1 100%;
+    }
+
+    .edit-bar .btn {
+        flex: 1 1 auto;
+        padding: 0.6rem 0.5rem;
         text-align: center;
     }
 

@@ -100,6 +100,7 @@
                 <p>The original recipe is saved.</p>
                 <div class="import-actions">
                     <button type="button" class="btn btn-cook" @click="tryAgain" x-text="error ? 'Try again' : 'Make a draft'"></button>
+                    <a class="btn" :href="`/recipes/${recipe.id}/edit`">Write it by hand</a>
                     <a class="btn" :href="`/recipes/${recipe.id}`">Open recipe</a>
                 </div>
             </div>
@@ -120,7 +121,8 @@
                     </div>
                 </template>
                 <div class="import-actions">
-                    <a class="btn btn-cook" :href="`/recipes/${recipe.id}`">Open recipe</a>
+                    <a class="btn btn-cook" :href="`/recipes/${recipe.id}/edit`" x-text="draft.status === 'draft' ? 'Check the draft' : 'Edit recipe'"></a>
+                    <a class="btn" :href="`/recipes/${recipe.id}`">Open recipe</a>
                     <a class="btn" href="/import">Add another</a>
                 </div>
             </div>

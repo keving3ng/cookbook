@@ -1,9 +1,11 @@
 """Pages must work without loading anything from another site."""
 from html.parser import HTMLParser
+from typing import get_args
 
 import pytest
 
 from app import config
+from app.compiler.models import Unit
 
 
 class AssetParser(HTMLParser):
@@ -19,7 +21,7 @@ class AssetParser(HTMLParser):
             self.assets.append(attrs["href"])
 
 
-@pytest.mark.parametrize("path", ["/", "/import", "/recipes/1", "/docs"])
+@pytest.mark.parametrize("path", ["/", "/import", "/recipes/1", "/recipes/1/edit", "/docs"])
 def test_page_assets_are_served_by_this_app(client, path):
     page = client.get(path)
     assert page.status_code == 200
@@ -51,3 +53,12 @@ def test_import_page_says_when_drafting_is_off(client, monkeypatch):
     page = client.get("/import?recipe=7").text
     assert "Drafting is off." not in page and "importPage(7)" in page
     assert "test-key" not in page
+
+
+def test_edit_page_offers_every_unit_and_loads_its_module_before_alpine(client):
+    page = client.get("/recipes/7/edit").text
+    assert "editPage(7)" in page
+    assert page.index("/static/js/edit-page.js") < page.index("alpinejs")
+    for unit in get_args(Unit):
+        assert f'<option value="{unit}">' in page
+    assert 'href="/recipes/7/edit"' in client.get("/recipes/7").text

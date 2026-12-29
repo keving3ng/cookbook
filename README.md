@@ -105,6 +105,12 @@ The server only opens public `http` and `https` addresses. Links that lead to a 
 - Print-friendly view
 - Link to original recipe source
 
+### Correcting Recipes
+
+- Choose "Check the draft" after an import, or "Edit" on a recipe page
+- The original is shown beside the draft, with the problems first. Tap a problem to go to its field
+- Mark the recipe ready once nothing has to be fixed. Until then the earlier ready version, if there is one, can still be cooked
+
 ### Deleting Recipes
 
 - Click the "Delete" button on any recipe card
@@ -125,6 +131,7 @@ Once the application is running, access the interactive API documentation at:
 - `DELETE /api/recipes/{id}` - Delete recipe
 - `GET /api/recipes/{id}/compiled` - Get the newest compiled revision and its problems (`?status=ready` for the newest ready one)
 - `PUT /api/recipes/{id}/compiled` - Save a compiled revision
+- `POST /api/recipes/{id}/compiled/check` - List the problems a draft would have, without saving it
 - `POST /api/recipes/{id}/draft` - Draft a compiled revision with an AI model (503 without an API key)
 - `GET /health` - Health check endpoint
 
@@ -171,13 +178,18 @@ cookbook/
 │   ├── js/
 │   │   ├── engine/          # Scaling, formatting and step order, no DOM access
 │   │   ├── app.js           # JavaScript utilities
+│   │   ├── ask.js           # Asks the server, with errors in plain words
+│   │   ├── edit-page.js     # Correction page: checking, saving and warnings
 │   │   ├── import-page.js   # Import page: saving, drafting and trying again
+│   │   ├── recipe-form.js   # A compiled recipe as an editable form, no DOM access
 │   │   ├── recipe-text.js   # Splits pasted text into its parts, no DOM access
 │   │   ├── recipe-page.js   # Recipe page: loading and controls
 │   │   └── recipe-view.js   # What the recipe page shows, no DOM access
 │   └── vendor/              # Third-party scripts, with their licences
 ├── templates/
+│   ├── _timeline.html       # Timeline, shared by two pages
 │   ├── base.html            # Base template
+│   ├── edit.html            # Correction page
 │   ├── import.html          # Import page
 │   ├── index.html           # Home page
 │   └── recipe.html          # Recipe detail page
@@ -273,7 +285,7 @@ MIT License - See LICENSE file for details
 - [ ] Recipe export (PDF/JSON)
 - [ ] Backup/restore functionality
 - [ ] Bulk import from file
-- [ ] Recipe editing after ingestion
+- [x] Recipe editing after ingestion
 
 ### Future Considerations
 - Meal planning features
