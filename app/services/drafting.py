@@ -1,10 +1,13 @@
 """Drafts a compiled recipe with an AI model (section 7 of docs/design.md)"""
 import json
+import logging
 from dataclasses import asdict, dataclass
 from typing import Any, Literal, Optional, Protocol, get_args
 
 from app.compiler import Problem, missing_ingredients, validate
 from app.compiler.models import Attention, IngredientScale, TimeScale, TimeSource, Unit
+
+logger = logging.getLogger(__name__)
 
 
 class DraftFailed(Exception):
@@ -205,8 +208,9 @@ def draft_recipe(model: DraftModel, original: Original) -> dict[str, Any]:
     """
     Ask the model for a compiled recipe, and once more if the first has errors
 
-    The result may still have errors, for the cook to fix. Raises DraftFailed when
-    either reply cannot be used at all.
+    The result may still have errors, for the cook to fix. That is the first reply
+    when the correction fails or cannot be read. Raises DraftFailed when there is no
+    first reply to fall back on.
     """
     messages = [Message("user", _tagged("recipe", asdict(original)))]
     reply = model.reply(SYSTEM, messages, SCHEMA)
@@ -218,4 +222,8 @@ def draft_recipe(model: DraftModel, original: Original) -> dict[str, Any]:
     # Other warnings are for the cook. The model could only hide them, not fix them.
     problems = errors + missing_ingredients(body, original.ingredients)
     messages += [Message("assistant", reply), Message("user", _correction(problems))]
-    return _read(model.reply(SYSTEM, messages, SCHEMA))
+    try:
+        return _read(model.reply(SYSTEM, messages, SCHEMA))
+    except DraftFailed as error:
+        logger.warning("AI draft correction failed, keeping the first draft: %s", error)
+        return body

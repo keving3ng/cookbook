@@ -188,17 +188,29 @@ UNUSABLE = {
 }
 
 
-@pytest.mark.parametrize("round_", [1, 2])
 @pytest.mark.parametrize("reply, status", UNUSABLE.values(), ids=UNUSABLE)
-def test_an_unusable_reply_saves_nothing(draft, recipe_id, reply, status, round_):
+def test_an_unusable_first_reply_saves_nothing(draft, recipe_id, reply, status):
     before = original(recipe_id)
-    model = FakeModel(*[broken()] * (round_ - 1), reply)
+    model = FakeModel(reply)
     response = draft(model)
     assert response.status_code == status, response.text
     assert response.json()["detail"].endswith(".")
-    assert len(model.calls) == round_
+    assert len(model.calls) == 1
     assert revisions() == []
     assert original(recipe_id) == before
+
+
+@pytest.mark.parametrize("reply", [reply for reply, _ in UNUSABLE.values()], ids=UNUSABLE)
+def test_a_failed_correction_keeps_the_first_draft(client, draft, recipe_id, reply):
+    model = FakeModel(broken("First"), reply)
+    response = draft(model)
+    assert response.status_code == 201, response.text
+    assert len(model.calls) == 2
+    assert revisions() == [(1, "draft", "First")]
+    assert [(p["level"], p["path"]) for p in response.json()["problems"]] == [
+        ("error", "steps[5].do"), ("warning", "steps"),
+    ]
+    assert client.get(f"/api/recipes/{recipe_id}/compiled").json() == response.json()
 
 
 @pytest.mark.parametrize("body", [
@@ -396,6 +408,26 @@ def test_sdk_failures_are_clear_and_keep_the_key_private(draft, caplog, answer, 
     assert KEY not in response.text
     assert KEY not in caplog.text
     assert revisions() == []
+
+
+@pytest.mark.parametrize("answer", [a for a, _, _ in SDK_FAILURES.values()], ids=SDK_FAILURES)
+def test_sdk_failures_in_the_correction_keep_the_first_draft(draft, caplog, answer):
+    caplog.set_level(logging.DEBUG)
+    requests = []
+
+    def first_then_fail(request):
+        requests.append(request)
+        if len(requests) == 1:
+            return message(content=[{"type": "text", "text": broken("First")}])
+        return answer(request)
+
+    response = draft(sdk_model(first_then_fail))
+    assert response.status_code == 201, response.text
+    assert len(requests) == 2
+    assert revisions() == [(1, "draft", "First")]
+    assert "keeping the first draft" in caplog.text
+    assert KEY not in response.text
+    assert KEY not in caplog.text
 
 
 def test_a_malformed_key_is_not_shown(draft, caplog):
