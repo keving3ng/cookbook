@@ -1,3 +1,5 @@
+> [`docs/design.md`](docs/design.md) replaces this document where they disagree.
+
 # Recipe Manager - Product Requirements Document
 
 ## Overview
