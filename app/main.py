@@ -71,6 +71,12 @@ async def edit_recipe(request: Request, recipe_id: int):
     )
 
 
+@app.get("/recipes/{recipe_id}/cook", response_class=HTMLResponse)
+async def cook_recipe(request: Request, recipe_id: int):
+    """Serve the live cook screen"""
+    return templates.TemplateResponse("cook.html", {"request": request, "recipe_id": recipe_id})
+
+
 @app.get("/docs", response_class=HTMLResponse, include_in_schema=False)
 async def api_docs():
     """Serve the API documentation page from local files"""

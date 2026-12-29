@@ -585,6 +585,317 @@ main {
     border-left: 4px solid #b8500c;
 }
 
+/* Cook Screen: read from a metre away, used with one wet thumb */
+.cook-page {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding-top: 1rem;
+    font-size: 1.25rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+main:has(> .cook-page) {
+    padding-bottom: 0;
+}
+
+/* Fills the window, so that the bar is always at the bottom. */
+.cook-screen {
+    display: flex;
+    flex-direction: column;
+    min-height: calc(100vh - 1rem);
+    min-height: calc(100dvh - 1rem);
+}
+
+.cook-screen .cook-screen {
+    flex: 1;
+    min-height: 0;
+}
+
+.cook-page h1, .cook-page h2 {
+    color: #2c3e50;
+    line-height: 1.25;
+}
+
+.cook-page h1 {
+    margin-bottom: 1rem;
+    font-size: 1.6rem;
+}
+
+.cook-page h2 {
+    margin-bottom: 0.5rem;
+    font-size: 1.25rem;
+}
+
+.cook-page p {
+    margin-bottom: 0.75rem;
+}
+
+.cook-page ul, .cook-page ol {
+    list-style: none;
+}
+
+.cook-page .notice, .cook-page .error {
+    margin: 0 0 1rem;
+}
+
+.cook-back {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    min-height: 48px;
+    color: #1f5f94;
+}
+
+.cook-page button, .cook-page .btn {
+    min-height: 48px;
+    padding: 0.6rem 1.25rem;
+    font: inherit;
+    font-weight: bold;
+    text-align: center;
+    overflow-wrap: normal;
+    touch-action: manipulation;
+    color: #1f5f94;
+    background-color: #fff;
+    border: 2px solid #2a78b8;
+    border-radius: 8px;
+}
+
+.cook-page button:hover:not(:disabled), .cook-page .btn:hover {
+    background-color: #e8f1f9;
+}
+
+.cook-page .cook-main {
+    width: 100%;
+    min-height: 72px;
+    font-size: 1.5rem;
+    color: #fff;
+    background-color: #b8500c;
+    border-color: #b8500c;
+}
+
+.cook-page .cook-main:hover:not(:disabled) {
+    background-color: #96400a;
+}
+
+.cook-page :is(button, a, summary, input, [tabindex]):focus-visible {
+    outline: 4px solid #1f5f94;
+    outline-offset: 3px;
+}
+
+.cook-card {
+    padding: 1.25rem;
+    margin-bottom: 1rem;
+    background-color: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.cook-page .cook-card > :last-child {
+    margin-bottom: 0;
+}
+
+.cook-page .servings-btn {
+    width: 56px;
+    height: 56px;
+    padding: 0;
+}
+
+.cook-page .servings-count {
+    font-size: 1.5rem;
+}
+
+.cook-page .recipe-controls {
+    padding: 0;
+    margin-bottom: 0;
+    background: none;
+}
+
+.cook-page .units-control {
+    flex-wrap: wrap;
+}
+
+.cook-page .units-control label {
+    min-height: 48px;
+}
+
+.cook-ingredients li {
+    padding: 0.4rem 0;
+    border-top: 1px solid #dfe3e6;
+}
+
+.cook-ingredients li:first-of-type {
+    border-top: none;
+}
+
+.cook-now {
+    border-left: 8px solid #b8500c;
+}
+
+.cook-now.is-passive {
+    border-left: 8px dashed #2a78b8;
+}
+
+.cook-page .cook-do {
+    font-size: 1.75rem;
+    line-height: 1.3;
+    color: #1d2a35;
+}
+
+.cook-due {
+    border: 6px solid #a93226;
+    animation: cook-flash 1s steps(2, jump-none) infinite;
+}
+
+@keyframes cook-flash {
+    from { background-color: #fff; }
+    to { background-color: #ffd9d2; }
+}
+
+.cook-page .cook-question {
+    font-size: 2rem;
+    font-weight: bold;
+    line-height: 1.2;
+}
+
+.cook-buttons {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: 0.75rem;
+}
+
+.cook-timer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    padding: 0.75rem 0;
+    border-top: 1px solid #dfe3e6;
+}
+
+.cook-page .cook-timer:first-of-type, .cook-next:first-of-type {
+    border-top: none;
+}
+
+.cook-page .cook-timer p {
+    margin: 0;
+}
+
+.cook-timer-text {
+    flex: 1 1 9rem;
+}
+
+.cook-page .cook-left {
+    font-size: 2.25rem;
+    font-weight: bold;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+
+.cook-next {
+    padding: 0.75rem 0;
+    border-top: 1px solid #dfe3e6;
+}
+
+.cook-page .cook-next p {
+    margin: 0;
+}
+
+.cook-steps summary {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    font-weight: bold;
+    color: #1f5f94;
+    cursor: pointer;
+}
+
+.cook-steps summary::before {
+    content: "+";
+    width: 1.5rem;
+}
+
+.cook-steps[open] summary::before {
+    content: "\2212";
+}
+
+.cook-steps li {
+    padding: 0.5rem 0;
+}
+
+.cook-steps strong {
+    display: block;
+}
+
+.cook-bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    /* Takes the free space above it. */
+    margin: auto -20px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.75rem 1.25rem;
+    background-color: #fff;
+    border-top: 2px solid #b8500c;
+    box-shadow: 0 -2px 6px rgba(0,0,0,0.15);
+}
+
+.cook-page .cook-bar p {
+    margin: 0;
+}
+
+.cook-page .cook-bar strong {
+    white-space: nowrap;
+}
+
+.cook-page .cook-bar .cook-main {
+    width: auto;
+    min-width: 9rem;
+}
+
+.cook-page .cook-total {
+    font-size: 2rem;
+    font-weight: bold;
+}
+
+/* Keeps what has the focus clear of the bar at the bottom. */
+.cook-page :is(button, a, summary, [tabindex]) {
+    scroll-margin: 1rem 0 7rem;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+@media screen and (min-width: 700px) {
+    .cook-columns {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        gap: 0 1.25rem;
+        align-items: start;
+    }
+
+    .cook-page .cook-do {
+        font-size: 2.25rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cook-due {
+        background-color: #ffd9d2;
+        animation: none;
+    }
+}
+
 /* Buttons */
 button, .btn {
     padding: 0.75rem 1.5rem;

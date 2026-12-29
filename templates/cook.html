@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+
+{% block title %}Cook{% endblock %}
+
+{% block scripts %}<script type="module" src="/static/js/cook-page.js"></script>{% endblock %}
+
+{# The screen belongs to the cook: no site header or footer to read past or tap by mistake. #}
+{% block header %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block content %}
+{# Holding Enter must not run through the steps one after another. #}
+<div class="cook-page" x-data="cookPage({{ recipe_id }})"
+    @keydown.enter="$event.repeat && $event.preventDefault()">
+    <p class="visually-hidden" role="alert" x-text="announcement"></p>
+
+    <!-- A cook was saved -->
+    <template x-if="screen === 'resume' && saved">
+        <section class="cook-card">
+            <h1 tabindex="-1" data-focus x-text="saved.title"></h1>
+            <p x-text="saved.finished ? 'You finished this cook.' : 'You are in the middle of this cook.'"></p>
+            <p>Started <span x-text="saved.began"></span>, servings: <span x-text="saved.servings"></span></p>
+            <p x-show="edited" class="notice">The recipe has changed since. This cook keeps the version it started with.</p>
+            <div class="cook-buttons">
+                <button type="button" class="cook-main" @click="resume()"
+                    x-text="saved.finished ? 'See the result' : 'Resume'"></button>
+                <button type="button" @click="startOver()"
+                    x-text="saved.finished ? 'Cook again' : 'Start over'"></button>
+            </div>
+        </section>
+    </template>
+
+    <!-- Get ready -->
+    <template x-if="screen === 'ready'">
+        <div class="cook-screen">
+            <a class="cook-back" href="/recipes/{{ recipe_id }}">Back to the recipe</a>
+            <p x-show="!ready && !problem" role="status">Loading recipe...</p>
+            <template x-if="problem">
+                <div class="error">
+                    <p role="alert" x-text="problem"></p>
+                    <a x-show="unready" class="btn" href="/recipes/{{ recipe_id }}/edit">Check the recipe</a>
+                    <button x-show="!unready" type="button" @click="load()">Try again</button>
+                </div>
+            </template>
+            <template x-if="ready">
+                <div class="cook-screen">
+                    <h1 tabindex="-1" data-focus>Get ready: <span x-text="ready.title"></span></h1>
+                    <div class="cook-columns">
+                        <div>
+                            <section class="cook-card">
+                                <div class="recipe-controls">
+                                    <div class="servings-control" role="group" aria-label="Servings">
+                                        <strong>Servings</strong>
+                                        <button type="button" class="servings-btn" aria-label="Fewer servings"
+                                            :disabled="servings <= 1" @click="choose(servings - 1, units)">&minus;</button>
+                                        <output class="servings-count" x-text="servings"></output>
+                                        <button type="button" class="servings-btn" aria-label="More servings"
+                                            @click="choose(servings + 1, units)">+</button>
+                                    </div>
+                                    <fieldset class="units-control">
+                                        <legend>Units</legend>
+                                        <label><input type="radio" name="units" value="written"
+                                            :checked="units === 'written'" @change="choose(servings, 'written')"><span>As written</span></label>
+                                        <label><input type="radio" name="units" value="metric"
+                                            :checked="units === 'metric'" @change="choose(servings, 'metric')"><span>Metric</span></label>
+                                    </fieldset>
+                                </div>
+                            </section>
+                            <p x-show="ready.smallPans" class="notice" role="status">
+                                This is more than twice the original recipe. Your pans may be too small.
+                            </p>
+                            <section class="cook-card">
+                                <h2>Ingredients</h2>
+                                <ul class="cook-ingredients" role="list">
+                                    <template x-for="ingredient in ready.ingredients" :key="ingredient.id">
+                                        <li><strong x-text="ingredient.amount"></strong> <span x-text="ingredient.name"></span></li>
+                                    </template>
+                                </ul>
+                            </section>
+                        </div>
+                        <div>
+                            <section class="cook-card" x-show="ready.equipment.length">
+                                <h2>Equipment</h2>
+                                <ul class="cook-ingredients" role="list">
+                                    <template x-for="item in ready.equipment" :key="item">
+                                        <li x-text="item"></li>
+                                    </template>
+                                </ul>
+                            </section>
+                        </div>
+                    </div>
+                    <div class="cook-bar">
+                        <p>Takes about <strong x-text="ready.total"></strong></p>
+                        <button type="button" class="cook-main" @click="startCooking()">Start</button>
+                    </div>
+                </div>
+            </template>
+        </div>
+    </template>
+
+    <!-- Cooking -->
+    <template x-if="screen === 'cooking'">
+        <div class="cook-screen">
+            <h1 class="visually-hidden" x-text="`Cooking: ${cooking.title}`"></h1>
+            <p x-show="unsaved" class="notice" role="status">
+                This browser cannot save your cook. Keep this page open until you are done.
+            </p>
+            <div class="cook-columns">
+                <div>
+                    <template x-for="timer in cooking.due" :key="timer.id">
+                        <section class="cook-card cook-due">
+                            <h2 tabindex="-1" data-focus x-text="timer.name"></h2>
+                            <p class="cook-question" x-text="timer.question"></p>
+                            <p x-text="timer.over"></p>
+                            <div class="cook-buttons">
+                                <button type="button" class="cook-main" :aria-label="`Done: ${timer.name}`"
+                                    @click="finishStep(timer.id)">Done</button>
+                                <button type="button" :aria-label="`2 more minutes: ${timer.name}`"
+                                    @click="addTime(timer.id)">2 more minutes</button>
+                            </div>
+                        </section>
+                    </template>
+
+                    <template x-for="step in cooking.now" :key="step.id">
+                        <section class="cook-card cook-now" :class="!step.handsOn && 'is-passive'">
+                            <h2 tabindex="-1" data-focus x-text="step.handsOn ? 'Now' : 'Start this now'"></h2>
+                            <p class="cook-do"><template x-for="(part, index) in step.parts" :key="index"><span
+                                :class="part.type === 'ingredient' && 'step-amount'" x-text="part.text"></span></template></p>
+                            <p x-show="step.until">Until <span x-text="step.until"></span></p>
+                            <p x-text="step.time"></p>
+                            <button type="button" class="cook-main"
+                                @click="step.handsOn ? finishStep(step.id) : startStep(step.id)"
+                                x-text="step.handsOn ? 'Done' : 'Start'"></button>
+                        </section>
+                    </template>
+
+                    <template x-if="!cooking.now.length && !cooking.due.length">
+                        <section class="cook-card cook-now">
+                            <h2 tabindex="-1" data-focus>Now</h2>
+                            <p class="cook-do">Nothing to do yet</p>
+                            <p>The next step will show here when it is time.</p>
+                        </section>
+                    </template>
+
+                    <template x-for="warning in cooking.warnings" :key="warning.id">
+                        <p class="notice" role="status" x-text="warning.text"></p>
+                    </template>
+                </div>
+
+                <div>
+                    <section class="cook-card" x-show="cooking.timers.length">
+                        <h2>Running</h2>
+                        <template x-for="timer in cooking.timers" :key="timer.id">
+                            <div class="cook-timer">
+                                <div class="cook-timer-text">
+                                    <p x-text="timer.name"></p>
+                                    <p class="cook-left" role="timer" x-text="timer.left"></p>
+                                    <p x-show="timer.until">Until <span x-text="timer.until"></span></p>
+                                </div>
+                                <button type="button" :aria-label="`Done early: ${timer.name}`"
+                                    @click="finishStep(timer.id)">Done early</button>
+                            </div>
+                        </template>
+                    </section>
+
+                    <section class="cook-card" x-show="cooking.upcoming.length">
+                        <h2>Next</h2>
+                        <template x-for="step in cooking.upcoming" :key="step.id">
+                            <div class="cook-next">
+                                <p><strong x-text="step.text"></strong></p>
+                                <p x-text="step.why"></p>
+                            </div>
+                        </template>
+                    </section>
+
+                    <details class="cook-card cook-steps">
+                        <summary>All steps</summary>
+                        <ol role="list">
+                            <template x-for="step in cooking.steps" :key="step.id">
+                                <li><strong x-text="step.status"></strong><span x-text="step.text"></span></li>
+                            </template>
+                        </ol>
+                    </details>
+                    <a class="cook-back" href="/recipes/{{ recipe_id }}">Back to the recipe</a>
+                </div>
+            </div>
+            <div class="cook-bar">
+                <p>Ready around <strong x-text="cooking.finish"></strong></p>
+                <button type="button" :aria-label="cooking.undo" @click="undo()">Undo</button>
+            </div>
+        </div>
+    </template>
+
+    <!-- Finished -->
+    <template x-if="screen === 'finished'">
+        <section class="cook-card">
+            <h1 tabindex="-1" data-focus>Finished: <span x-text="finished.title"></span></h1>
+            <p class="cook-total" x-text="finished.total"></p>
+            <p x-text="finished.difference"></p>
+            <p>Expected: <span x-text="finished.expected"></span></p>
+            <div class="cook-buttons">
+                <a class="btn" href="/recipes/{{ recipe_id }}">Back to the recipe</a>
+                <button type="button" :aria-label="finished.undo" @click="undo()">Undo</button>
+            </div>
+        </section>
+    </template>
+</div>
+{% endblock %}

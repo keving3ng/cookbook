@@ -9,7 +9,7 @@
     <script defer src="/static/vendor/alpinejs-3.13.3/cdn.min.js"></script>
 </head>
 <body>
-    <header>
+    {% block header %}<header>
         <div class="container">
             <h1><a href="/">🍳 Recipe Manager</a></h1>
             <nav>
@@ -17,16 +17,16 @@
                 <a href="/import">Add a recipe</a>
             </nav>
         </div>
-    </header>
+    </header>{% endblock %}
 
     <main class="container">
         {% block content %}{% endblock %}
     </main>
 
-    <footer>
+    {% block footer %}<footer>
         <div class="container">
             <p>Recipe Manager - Self-hosted recipe collection</p>
         </div>
-    </footer>
+    </footer>{% endblock %}
 </body>
 </html>

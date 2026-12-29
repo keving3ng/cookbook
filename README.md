@@ -105,6 +105,14 @@ The server only opens public `http` and `https` addresses. Links that lead to a 
 - Print-friendly view
 - Link to original recipe source
 
+### Cooking
+
+- Choose "Cook" on a recipe page. Set the servings and units, check the ingredients and equipment, and press Start
+- The screen shows the one thing to do now, the running timers, what comes next and when the food should be ready. It all updates after every tap, and Undo takes back the last one
+- When a timer ends it sounds and flashes until you answer Done or "2 more minutes"
+- The cook is saved in the browser after every tap. After a reload, choose Resume or Start over. It keeps the version of the recipe it started with
+- Once the page has loaded it needs no connection. Keeping the screen on only works over `https` or on `localhost`, because browsers do not allow it elsewhere
+
 ### Correcting Recipes
 
 - Choose "Check the draft" after an import, or "Edit" on a recipe page
@@ -179,6 +187,10 @@ cookbook/
 │   │   ├── engine/          # Scaling, formatting and step order, no DOM access
 │   │   ├── app.js           # JavaScript utilities
 │   │   ├── ask.js           # Asks the server, with errors in plain words
+│   │   ├── cook-device.js   # Wake lock and timer sound, both optional
+│   │   ├── cook-page.js     # Cook screen: shows the session and sends taps to it
+│   │   ├── cook-session.js  # A cook in progress: taps, undo, saving, no DOM access
+│   │   ├── cook-view.js     # What the cook screen shows, no DOM access
 │   │   ├── edit-page.js     # Correction page: checking, saving and warnings
 │   │   ├── import-page.js   # Import page: saving, drafting and trying again
 │   │   ├── recipe-form.js   # A compiled recipe as an editable form, no DOM access
@@ -189,6 +201,7 @@ cookbook/
 ├── templates/
 │   ├── _timeline.html       # Timeline, shared by two pages
 │   ├── base.html            # Base template
+│   ├── cook.html            # Cook screen
 │   ├── edit.html            # Correction page
 │   ├── import.html          # Import page
 │   ├── index.html           # Home page

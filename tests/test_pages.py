@@ -21,7 +21,7 @@ class AssetParser(HTMLParser):
             self.assets.append(attrs["href"])
 
 
-@pytest.mark.parametrize("path", ["/", "/import", "/recipes/1", "/recipes/1/edit", "/docs"])
+@pytest.mark.parametrize("path", ["/", "/import", "/recipes/1", "/recipes/1/edit", "/recipes/1/cook", "/docs"])
 def test_page_assets_are_served_by_this_app(client, path):
     page = client.get(path)
     assert page.status_code == 200
@@ -62,3 +62,10 @@ def test_edit_page_offers_every_unit_and_loads_its_module_before_alpine(client):
     for unit in get_args(Unit):
         assert f'<option value="{unit}">' in page
     assert 'href="/recipes/7/edit"' in client.get("/recipes/7").text
+
+
+def test_cook_page_loads_its_module_before_alpine_and_never_renders_html(client):
+    page = client.get("/recipes/7/cook").text
+    assert "cookPage(7)" in page
+    assert page.index("/static/js/cook-page.js") < page.index("alpinejs")
+    assert "x-html" not in page
