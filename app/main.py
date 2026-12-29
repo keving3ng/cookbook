@@ -5,6 +5,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import HTMLResponse
 
+from app.api.compiled_recipes import router as compiled_recipes_router
 from app.api.recipes import router as recipes_router
 from app.database import init_db
 from app.config import PORT, HOST
@@ -27,6 +28,7 @@ templates = Jinja2Templates(directory="templates")
 
 # Include API routers
 app.include_router(recipes_router)
+app.include_router(compiled_recipes_router)
 
 
 @app.on_event("startup")

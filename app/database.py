@@ -22,8 +22,11 @@ def fold_text(value):
 
 
 @event.listens_for(engine, "connect")
-def register_functions(connection, _record):
-    """Make fold_text available in SQL. SQLite itself only ignores case in ASCII"""
+def set_up_connection(connection, _record):
+    """Prepare each new SQLite connection"""
+    # SQLite ignores foreign keys, and so ON DELETE CASCADE, unless each connection asks.
+    connection.execute("PRAGMA foreign_keys = ON")
+    # SQLite itself only ignores case in ASCII.
     connection.create_function("fold_text", 1, fold_text, deterministic=True)
 
 

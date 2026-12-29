@@ -1,7 +1,7 @@
 """Pydantic schemas for API validation"""
-from typing import Annotated, Optional, List
+from typing import Annotated, Any, Dict, List, Literal, Optional
 from datetime import datetime
-from pydantic import BaseModel, BeforeValidator
+from pydantic import BaseModel, BeforeValidator, Field
 
 # The images and tags columns may be null. Clients always get a list.
 NullableList = Annotated[List[str], BeforeValidator(lambda value: [] if value is None else value)]
@@ -41,3 +41,32 @@ class RecipeList(BaseModel):
 class ErrorResponse(BaseModel):
     """Schema for error responses"""
     detail: str
+
+
+class CompiledRecipeSave(BaseModel):
+    """Schema for saving a revision of a compiled recipe"""
+    base_revision: int = Field(ge=0, strict=True)
+    status: Literal["draft", "ready"]
+    body: Dict[str, Any]
+
+
+class ProblemResponse(BaseModel):
+    """Schema for one problem the validator found"""
+    level: Literal["error", "warning"]
+    path: str
+    message: str
+
+
+class CompiledRecipeResponse(BaseModel):
+    """Schema for a revision of a compiled recipe"""
+    recipe_id: int
+    revision: int
+    status: Literal["draft", "ready"]
+    body: Dict[str, Any]
+    created_at: datetime
+    problems: List[ProblemResponse]
+
+
+class InvalidRecipeResponse(ErrorResponse):
+    """Schema for refusing to mark a recipe with errors as ready"""
+    problems: List[ProblemResponse]

@@ -16,7 +16,7 @@
         <div class="recipe-header">
             <h1 x-text="recipe.title"></h1>
             <div class="recipe-actions">
-                <a :href="recipe.url" target="_blank" class="btn">View Original</a>
+                <a x-show="!recipe.url.startsWith('manual:')" :href="recipe.url" target="_blank" class="btn">View Original</a>
                 <button @click="window.print()" class="btn">Print</button>
                 <a href="/" class="btn">Back to List</a>
             </div>

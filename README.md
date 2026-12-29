@@ -67,6 +67,16 @@ python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 3000
 
 5. Access the application at `http://localhost:3000`
 
+### Example Recipes
+
+To add three example recipes that are ready to cook:
+
+```bash
+python -m app.seed
+```
+
+In Docker, use `docker exec recipe-manager python -m app.seed`. You can run it again safely: it skips any example that is already there.
+
 ## Usage
 
 ### Adding Recipes
@@ -108,6 +118,8 @@ Once the application is running, access the interactive API documentation at:
 - `GET /api/recipes` - List all recipes (with search/filter)
 - `GET /api/recipes/{id}` - Get single recipe
 - `DELETE /api/recipes/{id}` - Delete recipe
+- `GET /api/recipes/{id}/compiled` - Get the newest compiled revision and its problems (`?status=ready` for the newest ready one)
+- `PUT /api/recipes/{id}/compiled` - Save a compiled revision
 - `GET /health` - Health check endpoint
 
 ## Configuration
@@ -125,17 +137,21 @@ Environment variables (optional):
 cookbook/
 ├── app/
 │   ├── api/
+│   │   ├── compiled_recipes.py  # Compiled recipe endpoints
 │   │   └── recipes.py       # Recipe API endpoints
 │   ├── compiler/            # Compiled recipe format and validator
 │   ├── fixtures/recipes/    # Example compiled recipes
 │   ├── models/
+│   │   ├── compiled_recipe.py   # Compiled recipe revisions
 │   │   └── recipe.py        # Recipe database model
 │   ├── services/
+│   │   ├── compiled_recipes.py  # Saves and finds revisions
 │   │   └── scraper.py       # Recipe scraping service
 │   ├── config.py            # Application configuration
 │   ├── database.py          # Database connection
 │   ├── main.py              # FastAPI application
-│   └── schemas.py           # Pydantic schemas
+│   ├── schemas.py           # Pydantic schemas
+│   └── seed.py              # Adds the example recipes
 ├── static/
 │   ├── css/
 │   │   └── style.css        # Application styles
