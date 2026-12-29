@@ -155,7 +155,7 @@ Environment variables (optional):
 | `DATABASE_PATH` | /data/recipes.db | SQLite database path |
 | `ANTHROPIC_API_KEY` | none | Key for AI drafts. Without it drafting is off and everything else works |
 | `COOKBOOK_MODEL` | claude-opus-5-6 | Claude model that writes drafts |
-| `COOKBOOK_HOSTS` | none | Names the app accepts changes at, comma separated. `localhost` and plain IP addresses always work; a name such as `cook.example` must be listed here or saving, deleting and drafting are refused. A proxy must pass the `Host` header on unchanged |
+| `COOKBOOK_HOSTS` | none | Names the app answers at, comma separated, without a port. `localhost` and plain IP addresses always work; a name such as `cook.example` must be listed here or every page and request except `/health` is refused. A proxy must pass the `Host` header on unchanged |
 
 Drafting sends the recipe's title, servings, times, ingredients and instructions to Anthropic, and nothing else. The default model needs an account that allows 30-day data retention. With Docker Compose, put the key in a `.env` file next to `docker-compose.yml`.
 

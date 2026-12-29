@@ -9,9 +9,10 @@ from app import config
 READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 LOCAL_NAMES = frozenset({"localhost"})
 CROSS_SITE = "cross-site"
+HEALTH_PATH = "/health"
 FOREIGN_WRITE = "This request came from a page on another site, so it was refused."
 UNKNOWN_HOST = (
-    "This address is not one the app is set to accept changes at. "
+    "This address is not one the app is set to answer at. "
     "Open the app by its IP address, or add the name to COOKBOOK_HOSTS."
 )
 
@@ -42,12 +43,14 @@ def _origin_netloc(origin: str) -> str:
         return ""
 
 
-def write_refusal(request: Request) -> Optional[str]:
-    if request.method in READ_METHODS:
+def request_refusal(request: Request) -> Optional[str]:
+    if request.url.path == HEALTH_PATH:
         return None
     host = request.headers.get("host", "")
     if not _is_known_host(_host_name(host)):
         return UNKNOWN_HOST
+    if request.method in READ_METHODS:
+        return None
     origin = request.headers.get("origin")
     if origin is None:
         return FOREIGN_WRITE if request.headers.get("sec-fetch-site") == CROSS_SITE else None

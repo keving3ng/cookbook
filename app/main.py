@@ -17,7 +17,7 @@ from app.compiler.models import Unit
 from app.database import get_db, init_db
 from app.config import PORT, HOST
 from app.models import Recipe
-from app.origin_guard import write_refusal
+from app.origin_guard import request_refusal
 
 # Initialize FastAPI app
 app = FastAPI(
@@ -43,7 +43,7 @@ app.include_router(cook_logs_router)
 
 @app.middleware("http")
 async def refuse_foreign_writes(request: Request, call_next):
-    refusal = write_refusal(request)
+    refusal = request_refusal(request)
     if refusal is not None:
         return JSONResponse(status_code=403, content={"detail": refusal})
     return await call_next(request)

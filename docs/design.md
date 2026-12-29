@@ -171,7 +171,7 @@ The `recipes` table stays as it is. A pasted recipe gets the url `manual:<uuid>`
 | `POST /api/recipes/text` | Saves a pasted recipe |
 | `POST /api/recipes/{id}/cook-logs` | Saves the timings of one finished cook. Answers with the timings of every cook of the recipe, latest first, from which the browser works out suggestions |
 
-A write (anything but GET, HEAD or OPTIONS) is refused with 403 unless it is addressed to the app by `localhost`, a plain IP address or a name listed in `COOKBOOK_HOSTS`, and its `Origin`, when sent, is that same address. A request without `Origin` is refused when the browser marks it cross-site. The app has no login, so this is what keeps a page on another site from saving, deleting or starting a paid draft. A proxy in front of the app must pass the `Host` header on unchanged. Any device on the network can still call the app directly.
+Every request except `/health` is refused with 403 unless it is addressed to the app by `localhost`, a plain IP address or a name listed in `COOKBOOK_HOSTS`. A write (anything but GET, HEAD or OPTIONS) is also refused unless its `Origin`, when sent, is that same address. A request without `Origin` is refused when the browser marks it cross-site. The app has no login, so this is what keeps a page on another site from reading the recipes, saving, deleting or starting a paid draft. A proxy in front of the app must pass the `Host` header on unchanged. Any device on the network can still call the app directly.
 
 ## 9. Learning from real cooks
 

@@ -269,7 +269,9 @@ def test_cookbook_20_a_write_from_another_site_is_refused(client, recipe_id, hea
         refused = client.post(f"/api/recipes/{recipe_id}/draft", headers=headers)
         assert (refused.status_code, model.calls, revisions()) == (403, [], [])
         assert client.delete(f"/api/recipes/{recipe_id}", headers=headers).status_code == 403
-        assert client.get(f"/api/recipes/{recipe_id}", headers=headers).status_code == 200
+        read = client.get(f"/api/recipes/{recipe_id}", headers=headers).status_code
+        assert read == (403 if "Host" in headers else 200)
+        assert client.get("/health", headers=headers).status_code == 200
         by_address = {"Origin": "http://192.168.0.9:3000", "Host": "192.168.0.9:3000"}
         assert client.post(f"/api/recipes/{recipe_id}/draft", headers=by_address).status_code == 201
         own = client.post(f"/api/recipes/{recipe_id}/draft", headers={"Origin": "http://testserver"})
