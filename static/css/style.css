@@ -999,6 +999,20 @@ button:disabled {
     color: #7f8c8d;
 }
 
+/* Below the grid: how much is shown, and the rest */
+.recipes-more {
+    margin-top: 2rem;
+    text-align: center;
+}
+
+.recipes-more .error {
+    margin: 0 0 1rem;
+}
+
+.recipes-more .recipe-count {
+    margin-bottom: 0.75rem;
+}
+
 /* Recipe Grid */
 .recipe-grid {
     display: grid;

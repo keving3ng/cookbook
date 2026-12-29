@@ -93,7 +93,7 @@ The server only opens public `http` and `https` addresses. Links that lead to a 
 
 ### Viewing Recipes
 
-- Browse all recipes on the home page
+- Browse all recipes on the home page. It shows the newest 100 first; "Show more recipes" adds the next 100
 - Use the search bar to find recipes by title or ingredient
 - Click on a recipe card to view full details
 
@@ -135,7 +135,7 @@ Once the application is running, access the interactive API documentation at:
 
 - `POST /api/recipes` - Add recipe from URL (409 with `recipe_id` when it is already saved)
 - `POST /api/recipes/text` - Save a pasted recipe: `title`, `ingredients`, `instructions`, and optionally `servings` and `description`
-- `GET /api/recipes` - List all recipes (with search/filter)
+- `GET /api/recipes` - List recipes, newest first (with search/filter). `limit` is 100 unless given, at most 500; `skip` leaves out the first ones; `total` counts all matches
 - `GET /api/recipes/{id}` - Get single recipe
 - `DELETE /api/recipes/{id}` - Delete recipe
 - `GET /api/recipes/{id}/compiled` - Get the newest compiled revision and its problems (`?status=ready` for the newest ready one)
@@ -197,6 +197,7 @@ cookbook/
 │   │   ├── cook-session.js  # A cook in progress: taps, undo, saving, no DOM access
 │   │   ├── cook-view.js     # What the cook screen shows, no DOM access
 │   │   ├── edit-page.js     # Correction page: checking, saving and warnings
+│   │   ├── home-page.js     # Home page: list, search, show more and delete
 │   │   ├── import-page.js   # Import page: saving, drafting and trying again
 │   │   ├── recipe-form.js   # A compiled recipe as an editable form, no DOM access
 │   │   ├── recipe-text.js   # Splits pasted text into its parts, no DOM access

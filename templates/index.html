@@ -2,8 +2,10 @@
 
 {% block title %}Recipe Manager - Home{% endblock %}
 
+{% block scripts %}<script type="module" src="/static/js/home-page.js"></script>{% endblock %}
+
 {% block content %}
-<div x-data="recipeManager()">
+<div x-data="homePage">
     <div class="add-recipe-section">
         <a href="/import" class="btn btn-cook">Add a recipe</a>
         <p>From a link or pasted text</p>
@@ -14,7 +16,7 @@
         <input
             type="text"
             x-model="searchQuery"
-            @input.debounce.500ms="loadRecipes"
+            @input.debounce.500ms="search"
             placeholder="Search recipes by title or ingredient..."
             class="search-input"
         >
@@ -24,18 +26,18 @@
     <div class="recipes-section">
         <div class="recipes-header">
             <h2>My Recipes</h2>
-            <p class="recipe-count" x-show="!loadError" x-text="`${recipes.length} recipe${recipes.length !== 1 ? 's' : ''}`"></p>
+            <p class="recipe-count" x-show="!replacing && shownQuery !== null" x-text="`${total} recipe${total !== 1 ? 's' : ''}`"></p>
         </div>
 
-        <div x-show="loadingRecipes" class="loading">Loading recipes...</div>
+        <div x-show="replacing" class="loading">Loading recipes...</div>
 
-        <p x-show="loadError" class="error" x-text="loadError"></p>
+        <p x-show="loadError && recipes.length === 0" class="error" x-text="loadError"></p>
 
-        <div x-show="!loadingRecipes && !loadError && recipes.length === 0" class="no-recipes">
+        <div x-show="!loading && !loadError && recipes.length === 0" class="no-recipes">
             <p>No recipes found. Add your first recipe above!</p>
         </div>
 
-        <div class="recipe-grid" x-show="!loadingRecipes && recipes.length > 0">
+        <div class="recipe-grid" x-show="!replacing && recipes.length > 0">
             <template x-for="recipe in recipes" :key="recipe.id">
                 <div class="recipe-card">
                     <div class="recipe-image" x-show="recipe.images && recipe.images.length > 0">
@@ -70,64 +72,16 @@
                 </div>
             </template>
         </div>
+
+        <div class="recipes-more" x-show="!replacing && recipes.length > 0">
+            <p x-show="loadError" class="error" x-text="loadError"></p>
+            <template x-if="recipes.length < total">
+                <div>
+                    <p class="recipe-count" x-text="`Showing ${recipes.length} of ${total}`"></p>
+                    <button @click="showMore" :disabled="loading" x-text="loading ? 'Loading...' : 'Show more recipes'" class="btn"></button>
+                </div>
+            </template>
+        </div>
     </div>
 </div>
-
-<script>
-function recipeManager() {
-    return {
-        recipes: [],
-        searchQuery: '',
-        loadingRecipes: false,
-        loadError: '',
-
-        init() {
-            this.loadRecipes();
-        },
-
-        async loadRecipes() {
-            this.loadingRecipes = true;
-            this.loadError = '';
-            try {
-                const url = new URL('/api/recipes', window.location.origin);
-                if (this.searchQuery) {
-                    url.searchParams.append('search', this.searchQuery);
-                }
-
-                const response = await fetch(url);
-                if (!response.ok) {
-                    throw new Error(`Server answered ${response.status}`);
-                }
-                const data = await response.json();
-                this.recipes = data.recipes;
-            } catch (err) {
-                console.error('Failed to load recipes:', err);
-                this.recipes = [];
-                this.loadError = 'Could not load recipes. Please try again.';
-            } finally {
-                this.loadingRecipes = false;
-            }
-        },
-
-        async deleteRecipe(id) {
-            if (!confirm('Are you sure you want to delete this recipe?')) {
-                return;
-            }
-
-            try {
-                const response = await fetch(`/api/recipes/${id}`, {
-                    method: 'DELETE',
-                });
-
-                if (response.ok) {
-                    await this.loadRecipes();
-                }
-            } catch (err) {
-                console.error('Failed to delete recipe:', err);
-                alert('Failed to delete recipe');
-            }
-        }
-    };
-}
-</script>
 {% endblock %}

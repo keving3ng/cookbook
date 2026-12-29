@@ -75,3 +75,12 @@ def test_cook_page_loads_its_module_before_alpine_and_never_renders_html(client)
     assert "cookPage(7)" in page
     assert page.index("/static/js/cook-page.js") < page.index("alpinejs")
     assert "x-html" not in page
+
+
+def test_home_page_loads_its_module_before_alpine_and_offers_the_rest(client):
+    page = client.get("/").text
+    assert 'x-data="homePage"' in page
+    assert page.index("/static/js/home-page.js") < page.index("alpinejs")
+    assert '@click="showMore"' in page
+    assert "`${total} recipe" in page
+    assert "x-html" not in page

@@ -171,7 +171,8 @@ async def list_recipes(
     total = query.count()
 
     # Apply pagination
-    recipes = query.order_by(Recipe.created_at.desc()).offset(skip).limit(limit).all()
+    # The id keeps the order fixed when dates are equal, so no recipe falls between two pages.
+    recipes = query.order_by(Recipe.created_at.desc(), Recipe.id.desc()).offset(skip).limit(limit).all()
 
     return RecipeList(recipes=recipes, total=total)
 

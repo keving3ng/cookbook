@@ -1,6 +1,7 @@
 """Tests for the recipe API."""
 import json
 import re
+from datetime import datetime
 
 import pytest
 import requests
@@ -124,6 +125,17 @@ def test_total_counts_matches_beyond_the_page(client, add_recipe):
     body = client.get("/api/recipes", params={"search": "leek", "limit": 2}).json()
     assert body["total"] == 3
     assert len(body["recipes"]) == 2
+
+
+def test_pages_of_any_size_reach_every_recipe_once(client, add_recipe):
+    saved_at = datetime(2026, 1, 1)
+    ids = [add_recipe(f"Soup {number}", created_at=saved_at) for number in range(101)]
+    found, sizes = [], [1, 30, 50, 100]
+    for limit in sizes:
+        page = client.get("/api/recipes", params={"skip": len(found), "limit": limit}).json()
+        assert page["total"] == 101
+        found += [recipe["id"] for recipe in page["recipes"]]
+    assert found == ids[::-1]
 
 
 def test_delete_removes_only_that_recipe(client, add_recipe):
