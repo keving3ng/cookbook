@@ -22,6 +22,7 @@ from app.compiler.models import (
     Unit,
     Use,
 )
+from app.limits import MAX_MINUTES, MAX_SERVINGS
 
 LONG_HANDS_ON_MINUTES = 30
 
@@ -75,12 +76,14 @@ def _amount(value: Any) -> Optional[str]:
     return 'must be text holding a number above zero, such as "400", "1.5" or "1 1/2"'
 
 
-def _whole(minimum: int) -> Check:
+def _whole(minimum: int, maximum: Optional[int] = None) -> Check:
+    limits = f"{minimum} or more" + (f" and at most {maximum}" if maximum is not None else "")
+
     def check(value: Any) -> Optional[str]:
         # bool is an int in Python, but true is not a number in JSON.
-        if type(value) is int and value >= minimum:
+        if type(value) is int and value >= minimum and (maximum is None or value <= maximum):
             return None
-        return f"must be a whole number, {minimum} or more"
+        return f"must be a whole number, {limits}"
 
     return check
 
@@ -117,7 +120,7 @@ class _Field:
 _RECIPE = {
     "format": _Field(_format),
     "title": _Field(_text),
-    "servings": _Field(_whole(1)),
+    "servings": _Field(_whole(1, MAX_SERVINGS)),
     "servings_source": _Field(_one_of(Source), required=False),
     "ingredients": _Field(_list),
     "steps": _Field(_filled_list),
@@ -147,9 +150,9 @@ _USE = {
     "share": _Field(_amount, required=False),
 }
 _TIME = {
-    "minutes": _Field(_whole(1)),
+    "minutes": _Field(_whole(1, MAX_MINUTES)),
     "scale": _Field(_one_of(TimeScale)),
-    "servings_per_batch": _Field(_whole(1), required=False),
+    "servings_per_batch": _Field(_whole(1, MAX_SERVINGS), required=False),
     "source": _Field(_one_of(Source), required=False),
 }
 

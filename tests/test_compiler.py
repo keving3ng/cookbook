@@ -87,6 +87,8 @@ ONE_ERROR = {
     "format true": (["format"], True, "format", "must be 1"),
     "blank title": (["title"], " ", "title", "must be text"),
     "servings 0": (["servings"], 0, "servings", "1 or more"),
+    "servings 1001": (["servings"], 1001, "servings", "at most 1000"),
+    "servings 25 digits": (["servings"], 10**25 - 1, "servings", "at most 1000"),
     "servings text": (["servings"], "4", "servings", "whole number"),
     "servings true": (["servings"], True, "servings", "whole number"),
     "servings 2.5": (["servings"], 2.5, "servings", "whole number"),
@@ -112,9 +114,15 @@ ONE_ERROR = {
     "attention": (["steps", 5, "attention"], "none", "steps[5].attention", "must be one of"),
     "time number": (["steps", 5, "time"], 2, "steps[5].time", "must be an object"),
     "minutes 0": (["steps", 5, "time", "minutes"], 0, "steps[5].time.minutes", "1 or more"),
+    "minutes over a year": (["steps", 5, "time", "minutes"], 525_601,
+                            "steps[5].time.minutes", "at most 525600"),
+    "minutes 25 digits": (["steps", 5, "time", "minutes"], 10**25 - 1,
+                          "steps[5].time.minutes", "at most 525600"),
     "time scale": (["steps", 5, "time", "scale"], "x", "steps[5].time.scale", "must be one of"),
     "batch size": (["steps", 2, "time", "servings_per_batch"], 0,
                    "steps[2].time.servings_per_batch", "1 or more"),
+    "batch size 1001": (["steps", 2, "time", "servings_per_batch"], 1001,
+                        "steps[2].time.servings_per_batch", "at most 1000"),
     "source": (["steps", 5, "time", "source"], "x", "steps[5].time.source", "must be one of"),
     "needs text": (["steps", 5, "needs"], "oven", "steps[5].needs", "must be a list"),
     "needs item": (["steps", 5, "needs"], [1], "steps[5].needs[0]", "equipment"),
@@ -205,6 +213,14 @@ def test_two_last_steps_is_a_warning():
 def test_thirty_hands_on_minutes_and_long_passive_steps_are_fine():
     body = change(fixture("sausage-pasta"), "steps", 5, "time", "minutes", to=30)
     change(body, "steps", 3, "time", "minutes", to=240)
+    assert validate(body) == []
+
+
+@pytest.mark.parametrize("servings, minutes", [(1, 1), (1000, 525_600)])
+def test_cookbook_21_the_smallest_and_largest_numbers_are_fine(servings, minutes):
+    body = change(fixture("sausage-pasta"), "servings", to=servings)
+    change(body, "steps", 2, "time", "servings_per_batch", to=servings)
+    change(body, "steps", 3, "time", "minutes", to=minutes)
     assert validate(body) == []
 
 

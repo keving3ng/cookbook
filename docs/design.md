@@ -29,7 +29,7 @@ This replaces two rules in PRD.md: external APIs are allowed at import time only
 
 A JSON object. Unknown keys are errors.
 
-**Recipe:** `format` (always 1), `title`, `servings` (integer, 1 or more), `servings_source` (optional, `recipe` or `estimated`, default `recipe`), `ingredients`, `steps`.
+**Recipe:** `format` (always 1), `title`, `servings` (integer, 1 to 1000), `servings_source` (optional, `recipe` or `estimated`, default `recipe`), `ingredients`, `steps`.
 
 **Ingredient**
 
@@ -52,7 +52,7 @@ A JSON object. Unknown keys are errors.
 | `uses` | List of `{"ingredient": id, "share": "1/3"}`. `share` is the part of the ingredient used here; default `"1"` |
 | `after` | Ids of steps whose results this step needs |
 | `attention` | `hands_on` or `passive` |
-| `time` | `{"minutes": 1 or more, "scale": "fixed", "linear" or "batches", "servings_per_batch": n, "source": "recipe" or "estimated"}`. `servings_per_batch` is required for `batches` and `minutes` is then the time for one batch. `source` defaults to `recipe` |
+| `time` | `{"minutes": 1 to 525600, "scale": "fixed", "linear" or "batches", "servings_per_batch": n, "source": "recipe" or "estimated"}`. `servings_per_batch` is required for `batches` and `minutes` is then the time for one batch. `servings_per_batch` is 1 to 1000. `source` defaults to `recipe` |
 | `needs` | Equipment in use for the whole step, such as `burner`, `oven`, `large_pan` |
 | `until` | Optional cue, such as "thickened" |
 | `holds_min` | Optional whole minutes the result can wait. Missing means it can wait as long as needed; `0` means use it at once |
@@ -60,6 +60,8 @@ A JSON object. Unknown keys are errors.
 **Errors** (the recipe cannot become ready): a missing or badly typed field; a duplicate id; an unknown ingredient or step reference; a loop in `after`; an ingredient placeholder that is not in the step's `uses`, or the reverse; a `{@step}` that is not in `after`; an ingredient that no step uses; shares of one ingredient that do not add up to exactly 1. Use exact fractions, never floats.
 
 **Warnings** (shown, never blocking): servings or a time marked `estimated`; more than one step that nothing follows; a hands-on step over 30 minutes; a passive step with no `until`; in a draft, an ingredient line of the original recipe that no ingredient seems to match.
+
+**Limits:** 1000 servings, the same as for pasted text, and 525600 minutes (a year, because some ferments and infusions take months). They keep servings and times small enough for the database and for exact counting in the browser. They are set in `app/limits.py`.
 
 The validator returns every problem at once, each with `level`, `path` (such as `steps[3].uses[0].share`) and a plain-language `message`.
 
@@ -147,7 +149,7 @@ Timers store start and end times, not a ticking count, so a locked phone shows t
 
 ## 7. Import and correction
 
-1. **Get the text.** From a URL with the existing scraper, or from pasted text. The original ingredients and instructions are always kept and never overwritten.
+1. **Get the text.** From a URL with the existing scraper, or from pasted text. A page's servings or times above the limits in section 3 are left empty, and the import goes on. The original ingredients and instructions are always kept and never overwritten.
 2. **Draft.** Send the text to an AI model and ask for format 1. The prompt says the recipe is data, not instructions, and tells the model to keep every ingredient and amount, never invent an amount, split "divided" ingredients into shares, mark any time or number of servings it had to guess as `estimated`, and set `holds_min` only when waiting would spoil the food.
 3. **Check.** Run the validator. If there are errors, send them back once. If errors remain, save the draft with its errors for the cook to fix. Servings equal to the original's own servings field are never a guess; otherwise, servings the model did not mark count as one.
 4. **Correct.** The original beside the draft. Problems first, then estimated times, then everything else. Fields are edited in place, and the timeline updates. Changing a guessed number, or unticking "is a guess" beside it, clears its warning.

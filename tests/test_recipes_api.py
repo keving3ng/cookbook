@@ -179,6 +179,36 @@ def test_add_recipe(client, fake_site):
 
 
 @pytest.mark.parametrize(
+    "field, written, name, expected",
+    [
+        ("recipeYield", "1 serving", "servings", 1),
+        ("recipeYield", 1000, "servings", 1000),
+        ("recipeYield", "1000 servings", "servings", 1000),
+        ("recipeYield", "1001 servings", "servings", None),
+        ("recipeYield", f"{'9' * 25} servings", "servings", None),
+        ("recipeYield", int("9" * 25), "servings", None),
+        ("prepTime", "PT1M", "prep_time", 1),
+        ("prepTime", f"PT{'9' * 25}M", "prep_time", None),
+        ("cookTime", "PT525600M", "cook_time", 525_600),
+        ("cookTime", "PT525601M", "cook_time", None),
+        ("cookTime", f"PT{'9' * 25}M", "cook_time", None),
+    ],
+)
+def test_cookbook_21_a_number_too_large_to_be_true_is_left_out(
+    client, fake_site, field, written, name, expected
+):
+    page = ld_json(**{
+        "name": "Pie", "recipeIngredient": ["1 apple"], "recipeInstructions": "Bake.",
+        field: written,
+    })
+    fake_site.add(RECIPE_URL, page)
+    response = client.post("/api/recipes", json={"url": RECIPE_URL})
+    assert response.status_code == 201, response.text
+    assert response.json()[name] == expected
+    assert client.get("/api/recipes").json()["recipes"][0][name] == expected
+
+
+@pytest.mark.parametrize(
     "typed", [RECIPE_URL, "HTTPS://Example.com:443/creme-brulee#top"], ids=["same", "other-form"]
 )
 def test_a_saved_link_names_the_recipe_without_fetching(client, add_recipe, fake_site, typed):

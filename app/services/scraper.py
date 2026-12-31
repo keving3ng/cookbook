@@ -6,6 +6,7 @@ from typing import Dict, Any, Optional
 from recipe_scrapers import SCRAPERS, scrape_html
 from recipe_scrapers._utils import get_host_name
 
+from app.limits import MAX_MINUTES, MAX_SERVINGS
 from app.services.page_fetcher import Page, fetch_page
 
 logger = logging.getLogger(__name__)
@@ -86,12 +87,17 @@ class RecipeScraperService:
             return []
 
     @staticmethod
+    def _up_to(maximum: int, number: int) -> Optional[int]:
+        """The number, or None when it is too large to be true. The database may not hold it"""
+        return number if number <= maximum else None
+
+    @staticmethod
     def _safe_get_time(time_func) -> Optional[int]:
         """Safely get time in minutes"""
         try:
             time_val = time_func()
             if isinstance(time_val, int):
-                return time_val
+                return RecipeScraperService._up_to(MAX_MINUTES, time_val)
             return None
         except:
             return None
@@ -102,12 +108,12 @@ class RecipeScraperService:
         try:
             yields_val = yields_func()
             if isinstance(yields_val, int):
-                return yields_val
+                return RecipeScraperService._up_to(MAX_SERVINGS, yields_val)
             if isinstance(yields_val, str):
                 # Try to extract number from string like "4 servings"
                 match = re.search(r'\d+', yields_val)
                 if match:
-                    return int(match.group())
+                    return RecipeScraperService._up_to(MAX_SERVINGS, int(match.group()))
             return None
         except:
             return None

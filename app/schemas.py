@@ -3,6 +3,8 @@ from typing import Annotated, Any, Dict, List, Literal, Optional
 from datetime import datetime
 from pydantic import AwareDatetime, BaseModel, BeforeValidator, Field
 
+from app.limits import MAX_SERVINGS
+
 # The images and tags columns may be null. Clients always get a list.
 NullableList = Annotated[List[str], BeforeValidator(lambda value: [] if value is None else value)]
 
@@ -21,7 +23,7 @@ class RecipeTextCreate(BaseModel):
     description: Optional[Line] = None
     ingredients: List[Line] = Field([], max_length=500)
     instructions: List[Line] = Field([], max_length=500)
-    servings: Optional[int] = Field(None, ge=1, le=1000)
+    servings: Optional[int] = Field(None, ge=1, le=MAX_SERVINGS)
 
 
 class RecipeResponse(BaseModel):
