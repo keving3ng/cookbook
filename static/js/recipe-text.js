@@ -14,7 +14,21 @@ const BULLET = /^(?:[•◦▪▢☐□✓*·‣●○–—-]\s*)+(?=\S)/u;
 const NUMBERING = /^(?:step\s+\d{1,2}\s*(?:[.):–—-]\s*|$)|\d{1,2}[.)]\s+)/i;
 const AMOUNT = /^[\d¼½¾⅐-⅞]/;
 const DURATION = /^\d[\d\s–-]*(?:min|hour|hr|h\b)/i;
-const SERVINGS = /\b(?:serves|servings?|yields?|makes)\b\D{0,15}(\d{1,3})\b|\b(\d{1,3})\s+(?:servings|portions|people)\b/i;
+const SERVINGS = /\b(?:serves|feeds|servings?|yields?|makes)\b\D{0,15}(\d{1,3})\b|\b(\d{1,3})\s+(?:servings|portions|people)\b/i;
+// The same in words. Stricter, because "makes one" and "serves as one" say something else.
+const NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const WORD = `(${NUMBERS.join('|')})`;
+const SERVINGS_IN_WORDS = new RegExp(
+    `\\b(?:serves|feeds|servings?)\\b[\\s:]*(?:about |around |up to )?${WORD}\\b|\\b${WORD}\\s+(?:servings|portions|people)\\b`, 'i',
+);
+
+/** The number of servings a line states, or null. */
+function servingsIn(line) {
+    const digits = SERVINGS.exec(line);
+    if (digits) return Number(digits[1] ?? digits[2]) || null;
+    const words = SERVINGS_IN_WORDS.exec(line);
+    return words && NUMBERS.indexOf((words[1] ?? words[2]).toLowerCase()) + 1;
+}
 
 /** The section a line starts and any text after its colon, or null for an ordinary line. */
 function heading(line) {
@@ -51,8 +65,7 @@ export function splitRecipe(text) {
     for (const line of lines) {
         const found = heading(line);
         if (found || section === 'notes') {
-            const servings = SERVINGS.exec(line);
-            if (servings) parts.servings ??= Number(servings[1] ?? servings[2]) || null;
+            parts.servings ??= servingsIn(line);
         }
         if (found) {
             ({ section } = found);

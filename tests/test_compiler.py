@@ -42,6 +42,12 @@ def test_fixtures_have_no_errors(name):
     assert found(fixture(name), "error") == []
 
 
+def test_cookbook_18_load_keeps_who_chose_the_servings():
+    body = fixture("sausage-pasta")
+    assert load(body).servings_source == "recipe"
+    assert load(body | {"servings_source": "estimated"}).servings_source == "estimated"
+
+
 def test_pasta_has_no_warnings():
     # The warning tests below change one thing in it, so it must start clean.
     assert validate(fixture("sausage-pasta")) == []
@@ -76,6 +82,7 @@ ONE_ERROR = {
         "steps[2].time.servings_per_batch", "is missing",
     ),
     # Badly typed fields
+    "bad servings_source": (["servings_source"], "maybe", "servings_source", "must be one of"),
     "format 2": (["format"], 2, "format", "must be 1"),
     "format true": (["format"], True, "format", "must be 1"),
     "blank title": (["title"], " ", "title", "must be text"),
@@ -173,10 +180,11 @@ def test_ingredient_id(bad_id, message):
     "keys, value, path, message",
     [
         (["steps", 0, "time", "source"], "estimated", "steps[0].time.source", "guess"),
+        (["servings_source"], "estimated", "servings_source", "guess"),
         (["steps", 5, "time", "minutes"], 31, "steps[5].time.minutes", "over 30 minutes"),
         (["steps", 0, "until"], DELETE, "steps[0].until", "no cue"),
     ],
-    ids=["estimated time", "long hands-on step", "passive step without a cue"],
+    ids=["estimated time", "estimated servings", "long hands-on step", "passive step without a cue"],
 )
 def test_each_warning_from_one_value(keys, value, path, message):
     body = change(fixture("sausage-pasta"), *keys, to=value)

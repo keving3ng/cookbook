@@ -110,7 +110,14 @@
                         <h2>Recipe</h2>
                         <div class="edit-fields">
                             {{ text_field("'title'", 'Title', 'form.title', wide=true) }}
-                            {{ text_field("'servings'", 'Servings', 'form.servings', numeric=true) }}
+                            <div class="edit-field">
+                                <label for="servings">Servings</label>
+                                <input type="text" inputmode="numeric" autocomplete="off" {{ marks("'servings'") }} :value="form.servings" @input="setServings($event.target.value)">
+                                {{ problem("'servings'") }}
+                                <label class="edit-check"><input type="checkbox" {{ marks("'servings_source'") }}
+                                    :checked="form.servingsSource === 'estimated'" @change="form.servingsSource = $event.target.checked ? 'estimated' : 'recipe'"> This number is a guess</label>
+                                {{ problem("'servings_source'") }}
+                            </div>
                         </div>
                     </section>
 

@@ -355,6 +355,33 @@ test('typed minutes are no longer a guess', async () => {
     assert.deepEqual([step.minutes, step.source], ['9', 'recipe']);
 });
 
+test('COOKBOOK-18: guessed servings are a warning until the cook confirms or changes them', async () => {
+    const guessed = { ...pasta, servings_source: 'estimated' };
+    const warning = { level: 'warning', path: 'servings_source', message: 'A guess.' };
+    answers[NEWEST] = [200, { revision: 3, status: 'draft', body: guessed }];
+    // Like the real server, which warns about the mark and nothing else.
+    answers[CHECK] = ({ body }) => [200, { problems: body.servings_source === 'estimated' ? [warning] : [] }];
+    const clear = {
+        confirm: (page) => { page.form.servingsSource = 'recipe'; },
+        change: (page) => page.setServings('6'),
+    };
+    for (const [how, servings] of [['confirm', 4], ['change', 6]]) {
+        const page = await open();
+        assert.deepEqual([page.lost, page.dirty, page.body.servings_source], [[], false, 'estimated']);
+        assert.equal(page.groups[0].title, 'Worth a look');
+        assert.equal(page.problemAt('servings_source'), 'A guess.');
+        assert.equal(page.problems[0].label, 'Servings');
+
+        clear[how](page);
+        page.changed();
+        await page.check();
+        assert.deepEqual(page.problems, []);
+        assert.equal(page.dirty, true); // so the cook can save it
+        await page.save('draft');
+        assert.deepEqual([saves().at(-1).body.servings, 'servings_source' in saves().at(-1).body], [servings, false]);
+    }
+});
+
 test('the template never shows HTML and never binds "disabled" to text', () => {
     for (const name of ['edit', '_timeline']) {
         const template = readFileSync(new URL(`../../templates/${name}.html`, import.meta.url), 'utf8');

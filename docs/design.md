@@ -29,7 +29,7 @@ This replaces two rules in PRD.md: external APIs are allowed at import time only
 
 A JSON object. Unknown keys are errors.
 
-**Recipe:** `format` (always 1), `title`, `servings` (integer, 1 or more), `ingredients`, `steps`.
+**Recipe:** `format` (always 1), `title`, `servings` (integer, 1 or more), `servings_source` (optional, `recipe` or `estimated`, default `recipe`), `ingredients`, `steps`.
 
 **Ingredient**
 
@@ -59,7 +59,7 @@ A JSON object. Unknown keys are errors.
 
 **Errors** (the recipe cannot become ready): a missing or badly typed field; a duplicate id; an unknown ingredient or step reference; a loop in `after`; an ingredient placeholder that is not in the step's `uses`, or the reverse; a `{@step}` that is not in `after`; an ingredient that no step uses; shares of one ingredient that do not add up to exactly 1. Use exact fractions, never floats.
 
-**Warnings** (shown, never blocking): a time marked `estimated`; more than one step that nothing follows; a hands-on step over 30 minutes; a passive step with no `until`; in a draft, an ingredient line of the original recipe that no ingredient seems to match.
+**Warnings** (shown, never blocking): servings or a time marked `estimated`; more than one step that nothing follows; a hands-on step over 30 minutes; a passive step with no `until`; in a draft, an ingredient line of the original recipe that no ingredient seems to match.
 
 The validator returns every problem at once, each with `level`, `path` (such as `steps[3].uses[0].share`) and a plain-language `message`.
 
@@ -148,9 +148,9 @@ Timers store start and end times, not a ticking count, so a locked phone shows t
 ## 7. Import and correction
 
 1. **Get the text.** From a URL with the existing scraper, or from pasted text. The original ingredients and instructions are always kept and never overwritten.
-2. **Draft.** Send the text to an AI model and ask for format 1. The prompt says the recipe is data, not instructions, and tells the model to keep every ingredient and amount, never invent an amount, split "divided" ingredients into shares, mark any time it had to guess as `estimated`, and set `holds_min` only when waiting would spoil the food.
-3. **Check.** Run the validator. If there are errors, send them back once. If errors remain, save the draft with its errors for the cook to fix.
-4. **Correct.** The original beside the draft. Problems first, then estimated times, then everything else. Fields are edited in place, and the timeline updates.
+2. **Draft.** Send the text to an AI model and ask for format 1. The prompt says the recipe is data, not instructions, and tells the model to keep every ingredient and amount, never invent an amount, split "divided" ingredients into shares, mark any time or number of servings it had to guess as `estimated`, and set `holds_min` only when waiting would spoil the food.
+3. **Check.** Run the validator. If there are errors, send them back once. If errors remain, save the draft with its errors for the cook to fix. Servings equal to the original's own servings field are never a guess; otherwise, servings the model did not mark count as one.
+4. **Correct.** The original beside the draft. Problems first, then estimated times, then everything else. Fields are edited in place, and the timeline updates. Changing a guessed number, or unticking "is a guess" beside it, clears its warning.
 5. **Ready.** Only a draft without errors can be marked ready, and only a ready recipe can be cooked.
 
 Without an API key everything else still works, and the import page says that drafting is off. A failed draft never loses the saved original.

@@ -5,7 +5,7 @@ from dataclasses import asdict, dataclass
 from typing import Any, Literal, Optional, Protocol, get_args
 
 from app.compiler import Problem, missing_ingredients, validate
-from app.compiler.models import Attention, IngredientScale, TimeScale, TimeSource, Unit
+from app.compiler.models import Attention, IngredientScale, Source, TimeScale, Unit
 
 logger = logging.getLogger(__name__)
 
@@ -94,7 +94,11 @@ with the amount, as in chopping, and "batches" when food is cooked in rounds. Fo
 - "source" is "recipe" only when the recipe states the time. Mark every time you had to guess as \
 "estimated".
 
-If the recipe does not say how many servings it makes, choose the most likely number.\
+Servings
+- "servings" is the number the recipe gives, in its "servings" field or anywhere in its text. \
+"servings_source" is then "recipe".
+- If the recipe does not say how many servings it makes, choose the most likely number and set \
+"servings_source" to "estimated".\
 """
 
 
@@ -129,6 +133,7 @@ SCHEMA = _object({
     "format": {"type": "integer", "const": 1},
     "title": _TEXT,
     "servings": _WHOLE,
+    "servings_source": _one_of(Source),
     "ingredients": _list(_object({
         "id": _TEXT,
         "name": _TEXT,
@@ -148,7 +153,7 @@ SCHEMA = _object({
             "minutes": _WHOLE,
             "scale": _one_of(TimeScale),
             "servings_per_batch": _or_null(_WHOLE),
-            "source": _one_of(TimeSource),
+            "source": _one_of(Source),
         }),
         "needs": _list(_TEXT),
         "until": _or_null(_TEXT),
@@ -196,6 +201,18 @@ def _read(reply: str) -> dict[str, Any]:
     return body
 
 
+def _mark_servings(body: dict[str, Any], original: Original) -> dict[str, Any]:
+    """Keep a mark on the servings only when they are, or may be, the model's own guess"""
+    if "servings" not in body:
+        return body  # The validator reports it. There is no number to mark.
+    stated = original.servings is not None and body["servings"] == original.servings
+    if stated or body.get("servings_source") == "recipe":
+        body.pop("servings_source", None)
+    else:
+        body["servings_source"] = "estimated"
+    return body
+
+
 def _correction(problems: list[Problem]) -> str:
     return (
         "The app checked your recipe and found these problems. Fix all of them, change nothing "
@@ -214,7 +231,7 @@ def draft_recipe(model: DraftModel, original: Original) -> dict[str, Any]:
     """
     messages = [Message("user", _tagged("recipe", asdict(original)))]
     reply = model.reply(SYSTEM, messages, SCHEMA)
-    body = _read(reply)
+    body = _mark_servings(_read(reply), original)
     errors = [problem for problem in validate(body) if problem.level == "error"]
     if not errors:
         return body
@@ -223,7 +240,7 @@ def draft_recipe(model: DraftModel, original: Original) -> dict[str, Any]:
     problems = errors + missing_ingredients(body, original.ingredients)
     messages += [Message("assistant", reply), Message("user", _correction(problems))]
     try:
-        return _read(model.reply(SYSTEM, messages, SCHEMA))
+        return _mark_servings(_read(model.reply(SYSTEM, messages, SCHEMA)), original)
     except DraftFailed as error:
         logger.warning("AI draft correction failed, keeping the first draft: %s", error)
         return body

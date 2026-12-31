@@ -118,6 +118,7 @@ The server only opens public `http` and `https` addresses. Links that lead to a 
 
 - Choose "Check the draft" after an import, or "Edit" on a recipe page
 - The original is shown beside the draft, with the problems first. Tap a problem to go to its field
+- When the original does not say how many servings it makes, the AI's number is marked as a guess. Change it, or untick "This number is a guess" if it is right
 - Mark the recipe ready once nothing has to be fixed. Until then the earlier ready version, if there is one, can still be cooked
 
 ### Deleting Recipes

@@ -15,10 +15,10 @@ from app.compiler.models import (
     Ingredient,
     IngredientScale,
     Recipe,
+    Source,
     Step,
     Time,
     TimeScale,
-    TimeSource,
     Unit,
     Use,
 )
@@ -118,6 +118,7 @@ _RECIPE = {
     "format": _Field(_format),
     "title": _Field(_text),
     "servings": _Field(_whole(1)),
+    "servings_source": _Field(_one_of(Source), required=False),
     "ingredients": _Field(_list),
     "steps": _Field(_filled_list),
 }
@@ -149,7 +150,7 @@ _TIME = {
     "minutes": _Field(_whole(1)),
     "scale": _Field(_one_of(TimeScale)),
     "servings_per_batch": _Field(_whole(1), required=False),
-    "source": _Field(_one_of(TimeSource), required=False),
+    "source": _Field(_one_of(Source), required=False),
 }
 
 
@@ -241,6 +242,11 @@ class _Validator:
 
     def recipe(self, body: Any) -> None:
         recipe = self.read(body, _RECIPE, "")
+        if recipe.get("servings_source") == "estimated":
+            self.warn(
+                "servings_source",
+                "This number of servings is a guess. Scaled amounts and times depend on it. Check it.",
+            )
         # None when the list itself is unreadable: then nothing can be said about
         # references into it, and saying so for every one would only be noise.
         ingredient_ids = None
@@ -448,6 +454,7 @@ def load(body: Any) -> Recipe:
     return Recipe(
         title=body["title"],
         servings=body["servings"],
+        servings_source=body.get("servings_source", "recipe"),
         ingredients=tuple(ingredient(value) for value in body["ingredients"]),
         steps=tuple(step(value) for value in body["steps"]),
     )

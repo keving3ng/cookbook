@@ -323,6 +323,12 @@ export function editPage(recipeId) {
             removeAfter(this.form, step, input);
         },
 
+        /** A typed number of servings is the cook's own, so it is no longer a guess. */
+        setServings(servings) {
+            this.form.servings = servings;
+            this.form.servingsSource = 'recipe';
+        },
+
         /** Typed minutes are the cook's own, so they are no longer a guess. */
         setMinutes(step, minutes) {
             step.minutes = minutes;

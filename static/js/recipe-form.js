@@ -26,6 +26,7 @@ const TIME_FIELDS = ['minutes', 'scale', 'servings_per_batch', 'source'];
 const LABELS = {
     title: 'Title',
     servings: 'Servings',
+    servings_source: 'Servings',
     ingredients: 'Ingredients',
     steps: 'Steps',
     name: 'Name',
@@ -98,7 +99,7 @@ export function readForm(body) {
         value === undefined ? missing : choices.includes(value) ? value : ''
     );
 
-    extras(body, ['format', 'title', 'servings', 'ingredients', 'steps'], 'The recipe');
+    extras(body, ['format', 'title', 'servings', 'servings_source', 'ingredients', 'steps'], 'The recipe');
 
     const ingredients = objects(body.ingredients, 'the ingredients').map((item, index) => {
         const place = `Ingredient ${index + 1}`;
@@ -156,6 +157,7 @@ export function readForm(body) {
     const form = {
         title: text(body.title, 'The title'),
         servings: text(body.servings, 'The servings'),
+        servingsSource: body.servings_source === 'estimated' ? 'estimated' : 'recipe',
         ingredients,
         steps,
     };
@@ -205,6 +207,7 @@ export function toBody(form) {
         format: 1,
         title: tidy(form.title),
         servings: toNumber(form.servings),
+        ...(form.servingsSource === 'estimated' && { servings_source: 'estimated' }),
         ingredients: form.ingredients.map((item) => ({
             id: item.id,
             name: tidy(item.name),

@@ -46,6 +46,17 @@ test('text without headings is split by the look of its lines', () => {
     assert.deepEqual(parts.notes, ['Serves 4', '30 minutes']);
 });
 
+test('COOKBOOK-18: servings stated in words are found, so they are not guessed later', () => {
+    const stated = (line) => splitRecipe(`Soup\n${line}\nIngredients\n3 leeks\nMethod\nCook.`).servings;
+    for (const line of ['Serves four', 'Servings: Four', 'Feeds up to four', 'Four portions', 'Feeds 4', 'Serves 4']) {
+        assert.equal(stated(line), 4, line);
+    }
+    assert.equal(splitRecipe('Soup\nIngredients (serves four)\n3 leeks\nMethod\nCook.').servings, 4);
+    for (const line of ['A good soup.', 'It serves as one of my staples.', 'Makes one feel at home.']) {
+        assert.equal(stated(line), null, line);
+    }
+});
+
 test('one heading is enough', () => {
     const [ingredients, instructions] = [SOUP.ingredients.join('\n'), SOUP.instructions.join('\n')];
     assert.deepEqual(mainParts(splitRecipe(`Leek soup\nIngredients\n${ingredients}\n${instructions}`)), SOUP);

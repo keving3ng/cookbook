@@ -7,7 +7,7 @@ Unit = Literal["g", "kg", "ml", "l", "tsp", "tbsp", "cup", "oz", "lb", "clove", 
 IngredientScale = Literal["linear", "whole", "fixed"]
 Attention = Literal["hands_on", "passive"]
 TimeScale = Literal["fixed", "linear", "batches"]
-TimeSource = Literal["recipe", "estimated"]
+Source = Literal["recipe", "estimated"]
 
 
 @dataclass(frozen=True)
@@ -31,7 +31,7 @@ class Time:
     minutes: int  # for one batch when scale is "batches"
     scale: TimeScale
     servings_per_batch: Optional[int] = None
-    source: TimeSource = "recipe"
+    source: Source = "recipe"
 
 
 @dataclass(frozen=True)
@@ -54,4 +54,5 @@ class Recipe:
     servings: int
     ingredients: tuple[Ingredient, ...]
     steps: tuple[Step, ...]
+    servings_source: Source = "recipe"
     format: Literal[1] = 1

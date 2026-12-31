@@ -28,6 +28,7 @@ def fixture(name="sausage-pasta"):
 
 def as_reply(body):
     """A body as the model sends it: every field present, null when there is no value"""
+    body = {"servings_source": "recipe"} | body
     for ingredient in body["ingredients"]:
         ingredient.update({"scale": "linear", "grams_per_ml": None} | ingredient)
     for step in body["steps"]:
@@ -223,6 +224,80 @@ def test_a_reply_of_the_wrong_shape_is_a_draft_with_problems(draft, body):
     assert response.status_code == 201, response.text
     assert response.json()["body"] == body
     assert any(p["level"] == "error" for p in response.json()["problems"])
+
+
+def servings_marks(response):
+    assert response.status_code == 201, response.text
+    problems = response.json()["problems"]
+    return (
+        response.json()["body"].get("servings_source"),
+        [(p["level"], p["path"]) for p in problems if "servings" in p["path"]],
+    )
+
+
+GUESSED = ("estimated", [("warning", "servings_source")])
+STATED = (None, [])
+
+
+@pytest.fixture
+def no_count_id(add_recipe):
+    """A recipe that nowhere says how many servings it makes"""
+    return add_recipe("No count", **{
+        key: ORIGINALS["sausage-pasta"][key] for key in ("ingredients", "instructions")
+    })
+
+
+def test_cookbook_18_a_guessed_serving_count_is_a_warning(client, draft, no_count_id):
+    response = draft(FakeModel(as_reply(fixture() | {"servings_source": "estimated"})), no_count_id)
+    assert servings_marks(response) == GUESSED
+    url = f"/api/recipes/{no_count_id}/compiled"
+    assert client.get(url).json() == response.json()
+
+    # What the page sends once the cook has confirmed the number: the same body without the mark.
+    body = response.json()["body"]
+    del body["servings_source"]
+    assert client.post(f"{url}/check", json={"body": body}).json() == {"problems": []}
+    saved = client.put(url, json={"base_revision": 1, "status": "draft", "body": body})
+    assert (saved.status_code, saved.json()["problems"]) == (200, [])
+
+
+def test_cookbook_18_an_unmarked_serving_count_is_taken_for_a_guess(draft, no_count_id):
+    reply = json.loads(as_reply(fixture()))
+    del reply["servings_source"]
+    assert servings_marks(draft(FakeModel(json.dumps(reply)), no_count_id)) == GUESSED
+
+
+def test_cookbook_18_a_correction_keeps_the_mark(draft, no_count_id):
+    guess = {"servings_source": "estimated"}
+    fixed = draft(FakeModel(broken(), as_reply(fixture() | guess)), no_count_id)
+    assert servings_marks(fixed) == GUESSED
+
+
+def test_cookbook_18_a_failed_correction_keeps_the_mark(draft, no_count_id):
+    first = json.loads(broken()) | {"servings_source": "estimated"}
+    kept = draft(FakeModel(json.dumps(first), DraftFailed("busy")), no_count_id)
+    assert servings_marks(kept) == GUESSED
+
+
+@pytest.mark.parametrize("source", ["recipe", "estimated"])
+def test_cookbook_18_servings_from_the_field_are_no_guess(draft, source):
+    """Whatever the model says: the number is the one in the original"""
+    response = draft(FakeModel(as_reply(fixture() | {"servings_source": source})))
+    assert servings_marks(response) == STATED
+
+
+def test_cookbook_18_servings_stated_in_pasted_text_are_no_guess(client, draft):
+    parts = ORIGINALS["sausage-pasta"]
+    saved = client.post("/api/recipes/text", json={
+        "title": "Pasta", "ingredients": parts["ingredients"],
+        "instructions": [*parts["instructions"], "Serves four."],
+    }).json()
+    assert saved["servings"] is None
+    model = FakeModel(as_reply(fixture() | {"servings_source": "recipe"}))
+    assert servings_marks(draft(model, saved["id"])) == STATED
+    ((system, messages),) = model.calls
+    assert "Serves four." in messages[0].text  # so the model can tell
+    assert '"servings_source" to "estimated"' in system
 
 
 def test_a_missing_ingredient_is_a_warning(client, draft, recipe_id):
