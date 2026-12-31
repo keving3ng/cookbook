@@ -50,7 +50,7 @@ def test_recipe_page_keeps_its_logic_in_a_module_loaded_before_alpine(client):
     module = page.index('<script type="module" src="/static/js/recipe-page.js">')
     assert module < page.index("alpinejs")
     assert page.count("<script") == 3
-    assert 'href="/recipes/7/cook"' in page
+    assert ':href="cookUrl"' in page
 
 
 def test_import_page_says_when_drafting_is_off(client, monkeypatch):

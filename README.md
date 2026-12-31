@@ -107,7 +107,7 @@ The server only opens public `http` and `https` addresses. Links that lead to a 
 
 ### Cooking
 
-- Choose "Cook" on a recipe page. Set the servings and units, check the ingredients and equipment, and press Start
+- Choose "Cook" on a recipe page. It starts with the servings and units you chose there. Change them if needed, check the ingredients and equipment, and press Start
 - The screen shows the one thing to do now, the running timers, what comes next and when the food should be ready. It all updates after every tap, and Undo takes back the last one
 - When a timer ends it sounds and flashes until you answer Done or "2 more minutes"
 - The cook is saved in the browser after every tap. After a reload, choose Resume or Start over. It keeps the version of the recipe it started with

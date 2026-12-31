@@ -7,6 +7,7 @@
 
 import { ask } from './ask.js';
 import { cookDevice } from './cook-device.js';
+import { readCookLink } from './cook-link.js';
 import { begin, isCookOf, isFinished, sessionStore, settle, tap, undoTap } from './cook-session.js';
 import { cookLog, logOutbox } from './cook-log.js';
 import { viewCooking, viewFinished, viewReady, viewSaved, viewSuggestions } from './cook-view.js';
@@ -19,7 +20,10 @@ const RING_AGAIN_MS = 30_000;
 /** `recipeCreatedAt` is in milliseconds, or null when the server no longer has the recipe. */
 export function cookPage(recipeId, recipeCreatedAt, {
     store = sessionStore(recipeId), device = cookDevice(), clock = Date.now, outbox = logOutbox(),
+    query = globalThis.location?.search ?? '',
 } = {}) {
+    /** What was chosen on the recipe page. A saved cook has its own servings and units. */
+    const chosen = readCookLink(query);
     // Kept out of the page's reactive data: only the views below are shown.
     let session = null;
     let latest = null;
@@ -41,7 +45,7 @@ export function cookPage(recipeId, recipeCreatedAt, {
         cooking: null,
         finished: null,
         servings: 1,
-        units: 'written',
+        units: chosen.units ?? 'written',
         /** Why the recipe cannot be cooked now, and whether that is because it is not ready. */
         problem: '',
         unready: false,
@@ -96,7 +100,7 @@ export function cookPage(recipeId, recipeCreatedAt, {
 
         useLatest({ body, revision }) {
             latest = { recipe: body, revision };
-            this.choose(this.ready ? this.servings : body.servings, this.units);
+            this.choose(this.ready ? this.servings : chosen.servings ?? body.servings, this.units);
         },
 
         /** Change the servings and units together with everything that depends on them. */

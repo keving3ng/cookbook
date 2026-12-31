@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 
+import { readCookLink } from '../../static/js/cook-link.js';
 import { recipePage } from '../../static/js/recipe-page.js';
 import { durationText, viewRecipe } from '../../static/js/recipe-view.js';
 
@@ -110,6 +111,14 @@ test('servings and units change the whole view together', async () => {
     assert.deepEqual(page.view, viewRecipe(pasta, 8, 'metric'));
     page.update(0, 'metric');
     assert.equal(page.servings, 8);
+});
+
+test('Cook links to the cook screen with the chosen servings and units', async () => {
+    const page = await open();
+    assert.equal(page.cookUrl, '/recipes/7/cook?servings=4&units=written');
+    page.update(8, 'metric');
+    assert.equal(page.cookUrl, '/recipes/7/cook?servings=8&units=metric');
+    assert.deepEqual(readCookLink(new URL(page.cookUrl, 'http://x').search), { servings: 8, units: 'metric' });
 });
 
 test('a recipe with no ready version says so and keeps its original text', async () => {

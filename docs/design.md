@@ -134,7 +134,7 @@ Do not replace these rules with an optimiser. They were checked on 20,000 random
 
 Phone first, readable from a metre away, usable with one wet thumb.
 
-1. **Get ready:** servings, units, every ingredient with its total amount, the equipment, the expected total time, and Start.
+1. **Get ready:** servings, units, every ingredient with its total amount, the equipment, the expected total time, and Start. Cook on the recipe page passes on the servings and units chosen there, as `/recipes/{id}/cook?servings=8&units=metric`. Without them, or when they make no sense, the recipe's own servings and units as written are used. A saved cook always keeps its own.
 2. **Cooking:**
    - **Now:** one step in large text with its amounts and cue, and one Done button. A passive step has a Start button instead. If a passive step falls due while hands are busy, it appears above the current step.
    - **Running:** each passive step with its countdown. At zero it sounds, flashes and shows its cue as a question ("Thickened?") with Done and "2 more minutes".

@@ -46,12 +46,13 @@ const device = () => Object.fromEntries(
 );
 
 /** Open the page, as after a reload. */
-async function open(getStorage = storage, createdAt = CREATED) {
+async function open(getStorage = storage, createdAt = CREATED, query = '') {
     const page = cookPage(7, createdAt, {
         store: sessionStore(7, getStorage),
         outbox: logOutbox(getStorage),
         device: device(),
         clock: () => now,
+        query,
     });
     await page.init();
     return page;
@@ -77,6 +78,56 @@ test('Get ready shows amounts, equipment and time for the chosen servings', asyn
     assert.equal(page.ready.ingredients[3].amount, '800 g');
     page.choose(0, 'written');
     assert.equal(page.servings, 8);
+});
+
+test('Get ready starts with the servings and units of the link, and cooks with them', async () => {
+    const page = await open(storage, CREATED, '?servings=8&units=metric');
+    assert.deepEqual([page.screen, page.servings, page.units], ['ready', 8, 'metric']);
+    assert.deepEqual(page.ready, viewReady(pasta, 8, 'metric'));
+    page.startCooking();
+    const [saved] = Object.values(items).map((text) => JSON.parse(text));
+    assert.deepEqual([saved.servings, saved.units], [8, 'metric']);
+});
+
+test('the choice in the link survives a failed load', async () => {
+    answer = null;
+    const page = await open(storage, CREATED, '?servings=8&units=metric');
+    assert.equal(page.ready, null);
+    answer = { status: 200, body: { body: pasta, revision: 1 } };
+    await page.load();
+    assert.deepEqual([page.servings, page.units], [8, 'metric']);
+});
+
+test("without a usable choice in the link the recipe's own values are used", async () => {
+    for (const query of [
+        '', '?servings=&units=', '?servings=0&units=cups', '?servings=-2', '?servings=2.5',
+        '?servings=1e3', '?servings=99999999999999999999', '?servings=lots&units=METRIC',
+    ]) {
+        const page = await open(storage, CREATED, query);
+        assert.deepEqual([page.servings, page.units, page.problem], [4, 'written', ''], query);
+        assert.deepEqual(page.ready, viewReady(pasta, 4, 'written'));
+    }
+    const page = await open(storage, CREATED, '?servings=0&units=metric');
+    assert.deepEqual([page.servings, page.units], [4, 'metric']);
+});
+
+test('a saved cook keeps its own servings and units, and starting over uses the link', async () => {
+    let page = await open();
+    page.choose(6, 'written');
+    page.startCooking();
+    now += 600;
+    const link = [storage, CREATED, '?servings=8&units=metric'];
+    page = await open(...link);
+    assert.deepEqual([page.screen, page.saved.servings], ['resume', 6]);
+    page.resume();
+    const [saved] = Object.values(items).map((text) => JSON.parse(text));
+    assert.deepEqual([saved.servings, saved.units], [6, 'written']);
+    assert.match(page.cooking.now[1].parts.map(({ text }) => text).join(''), /600 g sausage meat/);
+
+    page = await open(...link);
+    now += 600;
+    page.startOver();
+    assert.deepEqual([page.screen, page.servings, page.units], ['ready', 8, 'metric']);
 });
 
 test('the pasta can be cooked to the end by tapping, with no network after loading', async () => {

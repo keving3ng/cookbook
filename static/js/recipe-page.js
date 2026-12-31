@@ -1,5 +1,6 @@
 /** The recipe page. Load this before Alpine, which starts as soon as it has loaded. */
 
+import { cookLink } from './cook-link.js';
 import { viewRecipe } from './recipe-view.js';
 
 /** The newest ready version of a recipe, or null when it has none. */
@@ -82,6 +83,11 @@ export function recipePage(recipeId) {
                 console.error('Could not work out the amounts:', error);
                 this.showOriginalAfterError();
             }
+        },
+
+        /** Opens the cook screen with the servings and units chosen here. */
+        get cookUrl() {
+            return cookLink(recipeId, this.servings, this.units);
         },
 
         /** A link to the page the recipe came from. Pasted recipes have none. */

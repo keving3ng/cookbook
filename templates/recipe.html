@@ -21,7 +21,7 @@
                 <h1 x-text="recipe.title"></h1>
                 <div class="recipe-actions">
                     <template x-if="view">
-                        <a href="/recipes/{{ recipe_id }}/cook" class="btn btn-cook">Cook</a>
+                        <a :href="cookUrl" class="btn btn-cook">Cook</a>
                     </template>
                     <template x-if="view">
                         <a href="/recipes/{{ recipe_id }}/edit" class="btn">Edit</a>
